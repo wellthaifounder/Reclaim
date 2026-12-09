@@ -127,6 +127,13 @@ class Query {
     this.lim = to - from + 1;
     return this;
   }
+  /** Appends rows to the table. Writes are logged for assertions. */
+  insert(values: Row | Row[]) {
+    const list = Array.isArray(values) ? values : [values];
+    this.rows.push(...list);
+    this.log.push({ table: this.table, columns: "INSERT" });
+    return Promise.resolve({ data: null, error: null });
+  }
   maybeSingle() {
     this.single = true;
     return this;
@@ -179,10 +186,43 @@ export class FakeDb {
     return new Query(this.tables[table] ?? [], table, this.selects);
   }
 
+  uploads: {
+    bucket: string;
+    path: string;
+    bytes: number;
+    contentType: string;
+  }[] = [];
+
+  storage = {
+    from: (bucket: string) => ({
+      upload: (
+        path: string,
+        body: Uint8Array,
+        opts: { contentType: string },
+      ) => {
+        this.uploads.push({
+          bucket,
+          path,
+          bytes: body.length,
+          contentType: opts.contentType,
+        });
+        return Promise.resolve({ error: null });
+      },
+    }),
+  };
+
+  /**
+   * A handler returns the function's data, or throws `{ message, code }` to
+   * stand in for a Postgres error (the way PostgREST reports a RAISE).
+   */
   rpc(fn: string, args: any) {
     this.rpcCalls.push({ fn, args });
     const h = this.rpcHandlers[fn];
     if (!h) return Promise.resolve({ data: null, error: { code: "PGRST202" } });
-    return Promise.resolve({ data: h(args), error: null });
+    try {
+      return Promise.resolve({ data: h(args), error: null });
+    } catch (error) {
+      return Promise.resolve({ data: null, error });
+    }
   }
 }

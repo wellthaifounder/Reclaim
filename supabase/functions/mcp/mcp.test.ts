@@ -286,8 +286,16 @@ function fixture(): FakeDb {
     ],
     transaction_splits: [],
     profiles: [
-      { id: A, assistant_suggestions_enabled: false },
-      { id: B, assistant_suggestions_enabled: true },
+      {
+        id: A,
+        assistant_suggestions_enabled: false,
+        assistant_writes_enabled: false,
+      },
+      {
+        id: B,
+        assistant_suggestions_enabled: true,
+        assistant_writes_enabled: true,
+      },
     ],
   });
 }
@@ -778,7 +786,7 @@ function withLedger(f: FakeDb) {
 }
 
 Deno.test(
-  "tools/list offers the four read tools, and the write only when switched on",
+  "tools/list offers the read tools, and writes only when switched on",
   async () => {
     const f = withLedger(fixture());
     const off = await rpc(f, A, "tools/list");
@@ -786,6 +794,9 @@ Deno.test(
     assertEquals(names, [
       "get_transaction",
       "list_accounts",
+      "list_claims",
+      "list_expenses",
+      "list_family_members",
       "list_transactions",
       "search_hsa_candidates",
     ]);
@@ -793,11 +804,27 @@ Deno.test(
       assertEquals(t.annotations.readOnlyHint, true);
 
     const on = await rpc(f, B, "tools/list");
-    assert(
-      on.result.tools.some(
-        (t: { name: string }) => t.name === "set_hsa_status",
-      ),
-    );
+    const onNames = on.result.tools.map((t: { name: string }) => t.name);
+    for (const w of [
+      "set_hsa_status",
+      "add_expense",
+      "update_expense_status",
+      "attach_document",
+      "create_claim",
+      "mark_claim",
+      "import_ledger",
+    ]) {
+      assert(onNames.includes(w), `${w} offered when switched on`);
+    }
+    for (const t of on.result.tools) {
+      if (
+        !t.name.startsWith("list_") &&
+        !t.name.startsWith("get_") &&
+        !t.name.startsWith("search_")
+      ) {
+        assertEquals(t.annotations.readOnlyHint, false, t.name);
+      }
+    }
   },
 );
 

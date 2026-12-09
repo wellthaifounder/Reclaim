@@ -1,10 +1,12 @@
-// Claude connector settings: the URL to paste into Claude, the switch that
-// lets Claude leave eligibility suggestions, and the list of apps the user
-// has approved (with a way to disconnect each one).
+// Claude connector settings: the URL to paste into Claude, two switches, and
+// the list of apps the user has approved (with a way to disconnect each one).
 //
-// Reading is all a connected app can do unless the switch is on, and even
-// then it can only *suggest*: suggestions land in the review queue and the
-// user's own tap is what files an expense (founder decision 2026-12-09).
+// Reading is all a connected app can do until a switch is on:
+//   - "suggest" lets Claude leave eligibility suggestions in the review queue;
+//   - "make changes" lets Claude add and update expenses and claims as the
+//     user (founder decision 2026-12-09). Supabase's OAuth server has no
+//     custom scopes, so this switch is the write permission; every database
+//     function behind those tools checks it again.
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +38,7 @@ const db = supabase as any;
 export function ClaudeConnectorCard() {
   const [loading, setLoading] = useState(true);
   const [suggestions, setSuggestions] = useState(false);
+  const [writes, setWrites] = useState(false);
   const [busy, setBusy] = useState(false);
   const [grants, setGrants] = useState<OAuthGrant[]>([]);
 
@@ -51,10 +54,11 @@ export function ClaudeConnectorCard() {
       if (!user) return;
       const { data } = await db
         .from("profiles")
-        .select("assistant_suggestions_enabled")
+        .select("assistant_suggestions_enabled, assistant_writes_enabled")
         .eq("id", user.id)
         .single();
       setSuggestions(Boolean(data?.assistant_suggestions_enabled));
+      setWrites(Boolean(data?.assistant_writes_enabled));
     } catch (error) {
       logError("Error loading connector settings", error);
     } finally {
@@ -77,10 +81,15 @@ export function ClaudeConnectorCard() {
     }
   };
 
-  const handleToggle = async (next: boolean) => {
+  const saveSwitch = async (
+    column: "assistant_suggestions_enabled" | "assistant_writes_enabled",
+    next: boolean,
+    set: (v: boolean) => void,
+    prev: boolean,
+    message: string,
+  ) => {
     setBusy(true);
-    const prev = suggestions;
-    setSuggestions(next);
+    set(next);
     try {
       const {
         data: { user },
@@ -88,22 +97,40 @@ export function ClaudeConnectorCard() {
       if (!user) throw new Error("Not authenticated");
       const { error } = await db
         .from("profiles")
-        .update({ assistant_suggestions_enabled: next })
+        .update({ [column]: next })
         .eq("id", user.id);
       if (error) throw error;
-      toast.success(
-        next
-          ? "Claude can now leave suggestions in your review queue"
-          : "Claude can only read your data now",
-      );
+      toast.success(message);
     } catch (error) {
-      setSuggestions(prev);
+      set(prev);
       logError("Error updating connector setting", error);
       toast.error("Failed to update setting");
     } finally {
       setBusy(false);
     }
   };
+
+  const handleToggle = (next: boolean) =>
+    saveSwitch(
+      "assistant_suggestions_enabled",
+      next,
+      setSuggestions,
+      suggestions,
+      next
+        ? "Claude can now leave suggestions in your review queue"
+        : "Claude can no longer leave suggestions",
+    );
+
+  const handleWritesToggle = (next: boolean) =>
+    saveSwitch(
+      "assistant_writes_enabled",
+      next,
+      setWrites,
+      writes,
+      next
+        ? "Claude can now add and update your expenses and claims"
+        : "Claude can no longer change your expenses or claims",
+    );
 
   const handleRevoke = async (grant: OAuthGrant) => {
     setBusy(true);
@@ -127,10 +154,10 @@ export function ClaudeConnectorCard() {
           Claude Connector
         </CardTitle>
         <CardDescription>
-          Let Claude read your transactions and help you spot HSA-eligible
-          spending. Claude sees transactions, account names with the last 4
-          digits, and receipt line items. It never sees your bank login, full
-          account numbers, or patient names.
+          Let Claude read your transactions, expenses and claims and help you
+          keep your HSA records. Claude sees transactions, account names with
+          the last 4 digits, expenses, claims and receipt line items. It never
+          sees your bank login, full account numbers, or patient names.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -174,6 +201,26 @@ export function ClaudeConnectorCard() {
             onCheckedChange={handleToggle}
             disabled={loading || busy}
             aria-label="Let Claude suggest HSA decisions"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+          <div>
+            <p className="text-sm font-medium">
+              Let Claude make changes for you
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Claude can add expenses and receipts, mark them eligible or not,
+              and create, send and close reimbursement claims. These count as
+              your own decisions, and Reclaim records that each one came from
+              Claude.
+            </p>
+          </div>
+          <Switch
+            checked={writes}
+            onCheckedChange={handleWritesToggle}
+            disabled={loading || busy}
+            aria-label="Let Claude make changes for you"
           />
         </div>
 

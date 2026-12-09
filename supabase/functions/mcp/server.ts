@@ -22,6 +22,27 @@ import {
   suggestionsEnabled,
   ToolInputError,
 } from "./tools.ts";
+import {
+  addExpense,
+  attachDocument,
+  createClaim,
+  DOCUMENT_KINDS,
+  EXPENSE_STATUSES,
+  listClaims,
+  listExpenses,
+  listFamilyMembers,
+  markClaim,
+  setExpenseStatus,
+  type StorageDb,
+  writesEnabled,
+} from "./writes.ts";
+import {
+  csvToRows,
+  importLedger,
+  LEDGER_STATUSES,
+  type LedgerRow,
+  MAX_IMPORT_ROWS,
+} from "./ledgerImport.ts";
 
 // ── Configuration ───────────────────────────────────────────────────────────
 
@@ -155,7 +176,14 @@ function countOf(value: unknown): number | null {
   if (value === null || value === undefined) return 0;
   if (typeof value !== "object") return 1;
   const v = value as Record<string, unknown>;
-  for (const key of ["transactions", "accounts"]) {
+  for (const key of [
+    "transactions",
+    "accounts",
+    "expenses",
+    "claims",
+    "family_members",
+    "rows",
+  ]) {
     if (Array.isArray(v[key])) return (v[key] as unknown[]).length;
   }
   if (Array.isArray(v.likely) && Array.isArray(v.maybe)) {
@@ -216,7 +244,7 @@ export async function runTool(
           : "unknown";
     console.error(`[mcp] ${tool} failed`, code);
     await finish("error", null);
-    return errorResult("Something went wrong reading your data. Try again.");
+    return errorResult("Something went wrong in Reclaim. Try again.");
   }
 }
 
@@ -277,6 +305,190 @@ export const schemas = {
     start_date: date("First day of the range"),
     end_date: date("Last day of the range"),
   }),
+  list_expenses: z.object({
+    start_date: date("First date of service"),
+    end_date: date("Last date of service"),
+    status: z
+      .enum(EXPENSE_STATUSES)
+      .describe(
+        "undecided = not yet confirmed either way; eligible = confirmed, receipt on file, ready to claim; needs_receipt = confirmed but no document; ineligible; claimed = in a sent claim; reimbursed",
+      )
+      .optional(),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(500)
+      .describe("Page size, default 100")
+      .optional(),
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .describe("next_offset from the previous page")
+      .optional(),
+  }),
+  list_claims: z.object({
+    status: z.enum(["draft", "sent", "paid", "voided"]).optional(),
+  }),
+  list_family_members: z.object({}),
+  add_expense: z.object({
+    date: date("Date of service"),
+    provider: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe("Provider or store, e.g. 'Dr. Lee Dental' or 'Walgreens'"),
+    amount: z
+      .number()
+      .positive()
+      .max(1_000_000)
+      .describe("Out-of-pocket amount in dollars"),
+    category: z
+      .string()
+      .max(100)
+      .describe("e.g. 'Dental', 'Prescription', 'Vision', 'OTC medicine'")
+      .optional(),
+    patient_id: z
+      .string()
+      .max(64)
+      .describe(
+        "Who received the care: an id from list_family_members, or 'self' / 'spouse'",
+      )
+      .optional(),
+    notes: z.string().max(2000).optional(),
+    transaction_id: uuid(
+      "The bank charge this was paid with, if known. Several expenses may share one charge as long as they don't exceed it",
+    ).optional(),
+    paid_with_hsa: z
+      .boolean()
+      .describe(
+        "True if paid directly with the HSA card (it can then never be claimed for reimbursement)",
+      )
+      .optional(),
+    eligibility: z
+      .enum(["eligible", "ineligible"])
+      .describe(
+        "Set the verdict now, as the user. Leave out if not yet decided",
+      )
+      .optional(),
+    ineligible_reason: z.string().max(500).optional(),
+    external_ref: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe(
+        "Your own id for this expense. Re-sending the same external_ref returns the existing expense instead of adding a duplicate",
+      )
+      .optional(),
+  }),
+  update_expense_status: z.object({
+    id: uuid("Expense id"),
+    status: z
+      .enum(["eligible", "ineligible"])
+      .describe(
+        "The user's verdict. 'needs receipt' follows from whether a document is attached; 'claimed' and 'reimbursed' follow from claims (create_claim, mark_claim)",
+      ),
+    reason: z.string().max(500).describe("Why it is not eligible").optional(),
+  }),
+  attach_document: z.object({
+    expense_id: uuid("Expense id"),
+    file_name: z.string().min(1).max(200),
+    content_type: z.enum([
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+      "image/heic",
+      "image/webp",
+    ]),
+    data_base64: z
+      .string()
+      .min(4)
+      .max(12_000_000)
+      .describe("The file, base64-encoded, up to 8 MB"),
+    kind: z
+      .enum(DOCUMENT_KINDS)
+      .describe("What the document is; default receipt")
+      .optional(),
+  }),
+  create_claim: z.object({
+    expense_ids: z
+      .array(z.string().uuid())
+      .min(1)
+      .max(200)
+      .describe("Expenses confirmed eligible, all from one tax year"),
+    confirmed_no_double_benefit: z
+      .literal(true)
+      .describe(
+        "Only true if the user has confirmed none of these were deducted on Schedule A or reimbursed by an FSA, HRA or insurer",
+      ),
+    custodian: z
+      .string()
+      .max(100)
+      .describe("HSA custodian, e.g. 'Optum Bank'")
+      .optional(),
+    external_ref: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe(
+        "The custodian's claim number or the user's name for this claim. Re-sending it returns the existing claim",
+      )
+      .optional(),
+    created_on: date(
+      "When the claim was put together, for claims filed in the past; default today",
+    ).optional(),
+  }),
+  mark_claim: z.object({
+    id: uuid("Claim id"),
+    status: z.enum(["sent", "paid"]),
+    date: date("When it was sent or paid; default today").optional(),
+    deposit_transaction_id: uuid(
+      "For 'paid': the incoming deposit that paid it. Leave out if the deposit isn't in Reclaim",
+    ).optional(),
+  }),
+  import_ledger: z.object({
+    rows: z
+      .array(
+        z.object({
+          ref: z
+            .string()
+            .max(200)
+            .describe("Stable id for this row in the old ledger")
+            .optional(),
+          date: date("Date of service"),
+          provider: z.string().min(1).max(200),
+          amount: z.number().positive().max(1_000_000),
+          category: z.string().max(100).optional(),
+          patient: z
+            .string()
+            .max(64)
+            .describe("Family member id, or 'self' / 'spouse'")
+            .optional(),
+          notes: z.string().max(2000).optional(),
+          status: z.enum(LEDGER_STATUSES),
+          ineligible_reason: z.string().max(500).optional(),
+          paid_with_hsa: z.boolean().optional(),
+          transaction_id: z.string().uuid().optional(),
+          claim_ref: z
+            .string()
+            .max(200)
+            .describe("Rows with the same claim_ref were one claim")
+            .optional(),
+          claim_sent_date: date("When that claim was sent").optional(),
+          claim_paid_date: date("When that claim was paid").optional(),
+          deposit_transaction_id: z.string().uuid().optional(),
+          custodian: z.string().max(100).optional(),
+        }),
+      )
+      .max(MAX_IMPORT_ROWS)
+      .optional(),
+    csv: z
+      .string()
+      .max(500_000)
+      .describe("Alternatively, the same columns as CSV text with a header row")
+      .optional(),
+  }),
   set_hsa_status: z.object({
     id: uuid("Transaction id"),
     status: z
@@ -303,9 +515,11 @@ const READ_ONLY = {
 export async function buildServer(ctx: AuthContext): Promise<McpServer> {
   const server = new McpServer(SERVER_INFO, {
     instructions:
-      "Reclaim holds this user's bank transactions and HSA records. Amounts are in US dollars. " +
-      "Use search_hsa_candidates to find spending worth checking for HSA eligibility, get_transaction for receipts and line items. " +
-      "Tiers are hints, not eligibility decisions. Only the user confirms an expense, inside Reclaim.",
+      "Reclaim holds this user's bank transactions and HSA records: expenses (what was spent on care) and claims (reimbursement requests sent to the HSA custodian). Amounts are in US dollars. " +
+      "Use search_hsa_candidates to find spending worth checking for HSA eligibility, get_transaction for receipts and line items, list_expenses and list_claims for the HSA ledger. " +
+      "Search tiers are hints, not eligibility decisions. " +
+      "When the user has turned on changes, add_expense, update_expense_status, create_claim, mark_claim and import_ledger act as the user: confirm with the user before a change they did not ask for. " +
+      "Patient names are never shared; refer to people by the labels from list_family_members.",
   });
   const db = ctx.db as unknown as Db;
   const run = (tool: string, fn: () => Promise<unknown>) =>
@@ -368,7 +582,138 @@ export async function buildServer(ctx: AuthContext): Promise<McpServer> {
       ),
   );
 
-  // The one write. Only offered when the user has switched it on in Reclaim
+  server.registerTool(
+    "list_expenses",
+    {
+      title: "List HSA expenses",
+      description:
+        "The user's healthcare expenses by date of service, newest first, with status (undecided, eligible, needs_receipt, ineligible, claimed, reimbursed, paid_with_hsa), what is left to claim, and the claim each is in.",
+      inputSchema: schemas.list_expenses,
+      annotations: READ_ONLY,
+    },
+    (args) => run("list_expenses", () => listExpenses(db, ctx.userId, args)),
+  );
+
+  server.registerTool(
+    "list_claims",
+    {
+      title: "List reimbursement claims",
+      description:
+        "Reimbursement claims: draft (made, not sent), sent (with the custodian), paid, or voided, with their expenses and the deposit that paid each.",
+      inputSchema: schemas.list_claims,
+      annotations: READ_ONLY,
+    },
+    (args) => run("list_claims", () => listClaims(db, ctx.userId, args)),
+  );
+
+  server.registerTool(
+    "list_family_members",
+    {
+      title: "List family members",
+      description:
+        "People on the account's family list, as ids and relationship labels (names are not shared). Use an id as patient_id on add_expense.",
+      inputSchema: schemas.list_family_members,
+      annotations: READ_ONLY,
+    },
+    () => run("list_family_members", () => listFamilyMembers(db, ctx.userId)),
+  );
+
+  if (await writesEnabled(db, ctx.userId)) {
+    const WRITE = {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false,
+    } as const;
+
+    server.registerTool(
+      "add_expense",
+      {
+        title: "Add an HSA expense",
+        description:
+          "Add a healthcare expense as the user, optionally linked to the bank charge that paid it and with the eligibility verdict. Safe to retry with the same external_ref.",
+        inputSchema: schemas.add_expense,
+        annotations: { ...WRITE, idempotentHint: true },
+      },
+      (args) => run("add_expense", () => addExpense(db, ctx.userId, args)),
+    );
+
+    server.registerTool(
+      "update_expense_status",
+      {
+        title: "Mark an expense eligible or not",
+        description:
+          "Record the user's verdict on an expense: eligible or ineligible. Refused when a fact rules it out (care before the HSA existed, a patient who isn't a tax dependant) or when the expense is in a claim already sent.",
+        inputSchema: schemas.update_expense_status,
+        annotations: { ...WRITE, idempotentHint: true },
+      },
+      (args) =>
+        run("update_expense_status", async () => ({
+          id: args.id,
+          status: await setExpenseStatus(db, args),
+        })),
+    );
+
+    server.registerTool(
+      "attach_document",
+      {
+        title: "Attach a receipt or document",
+        description:
+          "Attach a receipt, bill, EOB or other document to an expense. The file is stored in Reclaim; an expense with a document no longer needs a receipt.",
+        inputSchema: schemas.attach_document,
+        annotations: WRITE,
+      },
+      (args) =>
+        run("attach_document", () =>
+          attachDocument(ctx.db as unknown as StorageDb, ctx.userId, args),
+        ),
+    );
+
+    server.registerTool(
+      "create_claim",
+      {
+        title: "Create a reimbursement claim",
+        description:
+          "Group eligible expenses into a reimbursement claim (a draft). Mark it sent with mark_claim once it has been submitted to the custodian.",
+        inputSchema: schemas.create_claim,
+        annotations: { ...WRITE, idempotentHint: true },
+      },
+      (args) => run("create_claim", () => createClaim(db, args)),
+    );
+
+    server.registerTool(
+      "mark_claim",
+      {
+        title: "Mark a claim sent or paid",
+        description:
+          "Mark a claim sent (locks its expenses so they can't be claimed twice) or paid (closes it; optionally names the deposit, and reports any difference between deposit and claim).",
+        inputSchema: schemas.mark_claim,
+        annotations: WRITE,
+      },
+      (args) => run("mark_claim", () => markClaim(db, args)),
+    );
+
+    server.registerTool(
+      "import_ledger",
+      {
+        title: "Import an existing HSA ledger",
+        description: `Bring an HSA ledger kept elsewhere into Reclaim, up to ${MAX_IMPORT_ROWS} rows per call, as rows or CSV. Rows sharing a claim_ref become one claim, marked sent and paid with the dates given. Safe to re-run: rows already imported are skipped. Columns: ref, date, provider, amount, category, patient, notes, status (${LEDGER_STATUSES.join("|")}), ineligible_reason, paid_with_hsa, transaction_id, claim_ref, claim_sent_date, claim_paid_date, deposit_transaction_id, custodian.`,
+        inputSchema: schemas.import_ledger,
+        annotations: { ...WRITE, idempotentHint: true },
+      },
+      (args) =>
+        run("import_ledger", () => {
+          if (Boolean(args.rows) === Boolean(args.csv)) {
+            throw new ToolInputError("Send either rows or csv, not both.");
+          }
+          const rows: LedgerRow[] = args.csv
+            ? csvToRows(args.csv)
+            : (args.rows as LedgerRow[]);
+          return importLedger(db, ctx.userId, rows);
+        }),
+    );
+  }
+
+  // The one suggestion-only write. Only offered when the user has switched it on in Reclaim
   // Settings; the database function checks the switch again regardless.
   if (await suggestionsEnabled(db, ctx.userId)) {
     server.registerTool(
