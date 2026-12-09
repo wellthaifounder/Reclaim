@@ -1,3 +1,4 @@
+import { formatTierPrice } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -25,7 +26,7 @@ export const UpgradePrompt = ({
   const tierInfo = {
     plus: {
       name: "Plus",
-      price: "$19/month",
+      price: formatTierPrice("plus"),
       features: [
         "Unlimited expenses",
         "OCR automation",
@@ -35,7 +36,7 @@ export const UpgradePrompt = ({
     },
     premium: {
       name: "Premium",
-      price: "$49/month",
+      price: formatTierPrice("premium"),
       features: [
         "Everything in Plus",
         "Auto-submit reimbursements",

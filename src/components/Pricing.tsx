@@ -12,6 +12,7 @@ import { useNavigate } from "react-router-dom";
 import { ROICalculator } from "@/components/pricing/ROICalculator";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { analytics } from "@/lib/analytics";
+import { TIER_PRICING, formatAmount, periodLabel } from "@/lib/pricing";
 import {
   Accordion,
   AccordionContent,
@@ -41,11 +42,6 @@ const faqs = [
       "Yes. Your data is encrypted, we never store card numbers, and we're fully compliant with healthcare data regulations (HIPAA).",
   },
   {
-    question: "Do you offer annual billing?",
-    answer:
-      "Yes -- save 20% with annual billing on both Plus ($180/year vs $228) and Premium ($468/year vs $588).",
-  },
-  {
     question: "What payment methods do you accept?",
     answer:
       "We accept all major credit cards, debit cards, and digital wallets. Payments are processed securely through Stripe.",
@@ -73,11 +69,9 @@ const pricingTiers = [
   },
   {
     name: "Plus",
-    price: "$19",
-    period: "per month",
+    price: formatAmount(TIER_PRICING.plus.amount),
+    period: periodLabel(TIER_PRICING.plus.interval),
     description: "For anyone serious about saving on healthcare costs",
-    annualPrice: "$15/mo",
-    annualSavings: "Save $48/year with annual billing",
     features: [
       { text: "All Starter features", included: true },
       { text: "Unlimited bills/month", included: true },
@@ -98,11 +92,9 @@ const pricingTiers = [
   },
   {
     name: "Premium",
-    price: "$49",
-    period: "per month",
+    price: formatAmount(TIER_PRICING.premium.amount),
+    period: periodLabel(TIER_PRICING.premium.interval),
     description: "Maximum automation for high healthcare spenders",
-    annualPrice: "$39/mo",
-    annualSavings: "Save $120/year with annual billing",
     features: [
       { text: "All Plus features", included: true },
       { text: "AI-Powered Insights & forecasting", included: true },
@@ -194,26 +186,9 @@ export const Pricing = () => {
                   {tier.period && (
                     <span className="text-muted-foreground">
                       {" "}
-                      /{tier.period}
+                      {tier.period}
                     </span>
                   )}
-                  {/* Reserves the same height whether a tier has annual
-                      pricing or not (Starter doesn't) -- otherwise Starter's
-                      shorter header pushed its button above where Plus's
-                      and Premium's landed, so the three "Start..." buttons
-                      didn't line up across the row. */}
-                  <div className="mt-2 min-h-[2.75rem]">
-                    {tier.annualPrice && (
-                      <p className="text-sm font-medium text-primary">
-                        or {tier.annualPrice} billed annually
-                      </p>
-                    )}
-                    {tier.annualSavings && (
-                      <p className="text-xs text-muted-foreground">
-                        {tier.annualSavings}
-                      </p>
-                    )}
-                  </div>
                 </div>
               </CardHeader>
 

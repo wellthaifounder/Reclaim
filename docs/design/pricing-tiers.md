@@ -17,9 +17,9 @@
   - Document storage (50 MB)
   - Single bank account connection
 
-### Plus ($19/month)
+### Plus
 
-- **Price:** $19/month ($15/month annual)
+- **Price:** see `src/lib/pricing.ts`
 - **Stripe Price ID:** `price_1SO9iP2Oq7FyVuCtXz38UjCM`
 - **Stripe Product ID:** `prod_TKpNCQqHfKXoYn`
 - **Features:**
@@ -41,9 +41,9 @@
   - Custom reimbursement templates
   - Bulk actions
 
-### Premium ($49/month)
+### Premium
 
-- **Price:** $49/month ($39/month annual)
+- **Price:** see `src/lib/pricing.ts`
 - **Stripe Price ID:** `price_1SO9jA2Oq7FyVuCtc2WjHtZd`
 - **Stripe Product ID:** `prod_TKpNCAxMltV8zl`
 - **Features:**
