@@ -454,6 +454,9 @@ timeline, with its own visible disagreement surface.
   the bottom of it. Real, agreed 2026-09-17, and its own slice. **Built 2026-09-17 (slice
   3):** four tabs -- Account, Household & HSA, Banks & rules, App -- with the open tab in
   `?section=` and every `/settings#...` deep link resolved to the tab that owns it.
+  **2026-12-09:** rules moved to a fifth tab, Categorization rules (`?section=rules`); with
+  ~100 rules they buried the Claude Connector card. The old tab is now Banks & connections and
+  keeps `?section=banks` so existing `#claude-connector` links still land.
 - **The service-worker / offline-cache decision**, still open from a previous session and
   unrelated to this page.
 
