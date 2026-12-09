@@ -73,7 +73,7 @@ const EXPENSE_COLUMNS =
 const RECEIPT_COLUMNS = "id, document_type, uploaded_at";
 
 const OCR_COLUMNS =
-  "receipt_id, scan_status, extracted_vendor, extracted_document_type, extracted_service_date, extracted_amount, extracted_items";
+  "receipt_id, scan_status, extracted_vendor, extracted_document_type, extracted_service_date, extracted_amount, extracted_items, metadata_full";
 
 // ── Input helpers ───────────────────────────────────────────────────────────
 
@@ -408,6 +408,31 @@ function lineItems(raw: unknown): string[] {
     .slice(0, 50);
 }
 
+/**
+ * The receipt's priced lines with eligibility (yes / no / unsure), as the
+ * scan read them or as the person corrected them. Lets Claude see a mixed
+ * receipt and claim only the eligible share.
+ */
+function pricedLines(
+  raw: unknown,
+): { description: string; amount: number | null; eligible: string }[] {
+  if (!raw || typeof raw !== "object") return [];
+  const items = (raw as { line_items?: unknown }).line_items;
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter(
+      (x): x is Record<string, unknown> =>
+        !!x && typeof x === "object" && typeof x.description === "string",
+    )
+    .slice(0, 60)
+    .map((x) => ({
+      description: String(x.description).slice(0, 120),
+      amount: typeof x.amount === "number" ? x.amount : null,
+      eligible:
+        x.eligible === "yes" || x.eligible === "no" ? x.eligible : "unsure",
+    }));
+}
+
 export async function getTransaction(db: Db, userId: string, id: string) {
   assertUuid(id, "id");
 
@@ -482,6 +507,7 @@ export async function getTransaction(db: Db, userId: string, id: string) {
             service_date: o?.extracted_service_date ?? null,
             amount: o?.extracted_amount ?? null,
             line_items: lineItems(o?.extracted_items),
+            priced_lines: pricedLines(o?.metadata_full),
             scan_status: o?.scan_status ?? null,
           };
         });

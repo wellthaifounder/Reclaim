@@ -6,7 +6,10 @@
 // the database keeps, and when a document counts as unreadable.
 
 import { assertEquals } from "https://deno.land/std@0.208.0/assert/mod.ts";
-import { normalizeOcrResult } from "./receiptOcrProcessor.ts";
+import {
+  normalizeLineItems,
+  normalizeOcrResult,
+} from "./receiptOcrProcessor.ts";
 import { readNothing, scanMimeType } from "./documentScan.ts";
 
 Deno.test("a hospital stay keeps its first and last day (S10)", () => {
@@ -115,5 +118,27 @@ Deno.test(
       "application/pdf",
     );
     assertEquals(scanMimeType({ file_type: "", file_path: "a/b/x.heic" }), "");
+  },
+);
+
+Deno.test(
+  "priced lines: shape checked, prices parsed, eligibility defaults to unsure",
+  () => {
+    const lines = normalizeLineItems([
+      { description: " Vitamin D3 ", amount: "$12.99", eligible: "no" },
+      { description: "Bandages", amount: 4.5, eligible: "yes" },
+      { description: "Coupon", amount: -2, eligible: "maybe" },
+      { description: "", amount: 3 },
+      "Loose text",
+      { description: "No price" },
+    ]);
+    assertEquals(lines, [
+      { description: "Vitamin D3", amount: 12.99, eligible: "no" },
+      { description: "Bandages", amount: 4.5, eligible: "yes" },
+      { description: "Coupon", amount: -2, eligible: "unsure" },
+      { description: "No price", amount: null, eligible: "unsure" },
+    ]);
+    assertEquals(normalizeLineItems("nope"), []);
+    assertEquals(normalizeOcrResult({}, "").lineItems, []);
   },
 );

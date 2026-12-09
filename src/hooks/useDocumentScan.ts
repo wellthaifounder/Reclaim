@@ -43,6 +43,10 @@ export interface DocumentScan {
   scan_status: string;
   extracted_items?: unknown;
   extracted_patient?: string | null;
+  /** The receipt's total, as read. */
+  extracted_amount?: number | null;
+  /** Holds the priced lines (`line_items`) for partial eligibility. */
+  metadata_full?: unknown;
 }
 
 /** The kept reading, whichever shape the join came back in. */
@@ -64,7 +68,7 @@ export function itemsOf(scan: DocumentScan | null): string[] {
 
 /** The receipts query columns that carry the scan. */
 export const SCAN_COLUMNS =
-  "receipt_ocr_data(scan_status, extracted_items, extracted_patient)";
+  "receipt_ocr_data(scan_status, extracted_items, extracted_patient, extracted_amount, metadata_full)";
 
 export function useScanDocument() {
   const queryClient = useQueryClient();
