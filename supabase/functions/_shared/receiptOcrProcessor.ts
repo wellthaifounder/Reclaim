@@ -35,10 +35,25 @@ export interface OcrResult {
   documentType: string | null;
   /** What was bought or done. Empty for a bare card slip (S28). */
   itemsBought: string[];
+  /** Every priced line, with the model's first guess at eligibility, so a
+   *  mixed receipt (vitamins and groceries on one slip) can be split. */
+  lineItems: PricedLine[];
   metadataConfidence: number;
   warnings: string[];
   rawResponse: string;
 }
+
+export type LineEligibility = "yes" | "no" | "unsure";
+
+export interface PricedLine {
+  description: string;
+  /** What the line cost before tax, as printed. null when no price shows. */
+  amount: number | null;
+  eligible: LineEligibility;
+}
+
+/** Most lines kept from one document. */
+export const MAX_LINE_ITEMS = 60;
 
 /**
  * The document types the scan may assign. Must stay a subset of
@@ -90,6 +105,7 @@ const PROMPT = `Extract Reclaim Substantiation-Record fields from this medical r
   "patientName": "<string or null>",
   "documentType": "<one of: ${SCAN_DOCUMENT_TYPES.join(", ")}>",
   "itemsBought": [<string>],
+  "lineItems": [{"description": "<string>", "amount": <number or null>, "eligible": "<yes, no or unsure>"}],
   "metadataConfidence": <number 0-1>,
   "warnings": [<string>]
 }
@@ -109,6 +125,7 @@ Rules:
 - patientName: the patient the care was for, written "First Last" even if the document prints "LAST, FIRST". null if no patient is named. Never the doctor's name, and never the cardholder on a card slip unless they are named as the patient.
 - documentType: receipt = a store or pharmacy receipt listing what was bought; payment_receipt = a card slip or payment confirmation showing only that an amount was paid; itemized_statement = a provider's itemised statement of services; invoice = a bill asking for payment; eob = an insurer's explanation of benefits; prescription_label = a pharmacy label; letter_of_medical_necessity = a clinician's letter saying a treatment is medically necessary; payment_plan_agreement = an agreement to pay in instalments; other = anything else.
 - itemsBought: what was bought or done, one short entry per line item, at most 10 (e.g. "Ibuprofen 200mg", "Dental cleaning"). An empty array if the document only shows that an amount was paid.
+- lineItems: every priced line on a store or pharmacy receipt or an itemized statement, in order, at most ${MAX_LINE_ITEMS}. description is the item as printed, made readable; amount is that line's price before tax (negative for a discount or coupon line); eligible is "yes" when the item is a qualified medical expense under IRS Publication 502 (prescriptions, over-the-counter medicine, bandages, menstrual care products, contact lens solution, medical devices, care given), "no" when it is not (food, household goods, cosmetics, general vitamins and supplements), and "unsure" when it depends on why it was bought. Leave out subtotal, tax, total and payment lines. An empty array when the document has no priced lines.
 - metadataConfidence (0-1): confidence in the structured-metadata fields (invoiceNumber/insurance/serviceDate/billDate)
 - warnings: short human-readable strings flagging issues, e.g. "amount illegible", "no service date found", "low confidence on vendor". Empty array if none.
 - If serviceDate is unclear but billDate is visible, prefer to leave serviceDate null and add a warning rather than guessing.`;
@@ -121,6 +138,33 @@ function isoDateOrNull(v: unknown): string | null {
 
 function textOrNull(v: unknown): string | null {
   return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
+}
+
+function moneyOrNull(v: unknown): number | null {
+  const n =
+    typeof v === "number"
+      ? v
+      : typeof v === "string"
+        ? parseFloat(v.replace(/[$,\s]/g, ""))
+        : NaN;
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+}
+
+/** The model's priced lines, trusting nothing about their shape. */
+export function normalizeLineItems(raw: unknown): PricedLine[] {
+  if (!Array.isArray(raw)) return [];
+  const lines: PricedLine[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const e = entry as Record<string, unknown>;
+    const description = textOrNull(e.description)?.slice(0, 120);
+    if (!description) continue;
+    const eligible: LineEligibility =
+      e.eligible === "yes" || e.eligible === "no" ? e.eligible : "unsure";
+    lines.push({ description, amount: moneyOrNull(e.amount), eligible });
+    if (lines.length === MAX_LINE_ITEMS) break;
+  }
+  return lines;
 }
 
 /**
@@ -144,6 +188,8 @@ export function normalizeOcrResult(
         .filter((i) => i !== "")
         .slice(0, 10)
     : [];
+
+  const lineItems = normalizeLineItems(extracted.lineItems);
 
   const documentType =
     typeof extracted.documentType === "string" &&
@@ -181,6 +227,7 @@ export function normalizeOcrResult(
     patientName: textOrNull(extracted.patientName),
     documentType,
     itemsBought,
+    lineItems,
     metadataConfidence:
       typeof extracted.metadataConfidence === "number"
         ? extracted.metadataConfidence

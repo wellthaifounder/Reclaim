@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { documentTypeLabel } from "@/lib/documentTypes";
+import { isMixed, linesOf } from "@/lib/lineItems";
+import { ReceiptLineItems } from "./ReceiptLineItems";
 import {
   itemsOf,
   scanOf,
@@ -393,6 +395,21 @@ export function ReceiptGallery({
                     })
                   }
                 />
+                {(() => {
+                  const read = scanOf(receipt);
+                  const lines = linesOf(read?.metadata_full);
+                  if (scanning.has(receipt.id) || !isMixed(lines)) return null;
+                  return (
+                    <ReceiptLineItems
+                      // A rescan replaces the lines; start the checkboxes over.
+                      key={JSON.stringify(lines)}
+                      expenseId={expenseId}
+                      receiptId={receipt.id}
+                      lines={lines}
+                      receiptTotal={read?.extracted_amount ?? null}
+                    />
+                  );
+                })()}
               </div>
 
               {/* Actions */}

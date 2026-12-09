@@ -122,6 +122,12 @@ export async function scanAndStore(
       extracted_patient: read?.patientName ?? null,
       extracted_document_type: read?.documentType ?? null,
       extracted_items: read?.itemsBought ?? [],
+      // Priced lines live in metadata_full so the per-line choice needs no
+      // new column. A person's later flips are written back to the same key
+      // by the browser; a rescan starts over from the model's reading.
+      metadata_full: read?.lineItems.length
+        ? { line_items: read.lineItems }
+        : null,
       metadata_confidence: read
         ? Math.max(0, Math.min(1, read.metadataConfidence))
         : null,
@@ -189,7 +195,9 @@ export async function loadAttachedScans(
   for (const row of data ?? []) {
     const joined = row.receipt_ocr_data as unknown;
     const ocr = (Array.isArray(joined) ? joined[0] : joined) as
-      Record<string, unknown> | null | undefined;
+      | Record<string, unknown>
+      | null
+      | undefined;
     if (!ocr || ocr.scan_status !== "read") continue;
     const strings = (v: unknown) =>
       Array.isArray(v)
