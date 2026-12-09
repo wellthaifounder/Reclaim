@@ -92,3 +92,8 @@ verify_jwt = false
 enabled = true
 authorization_url_path = "/oauth/consent"
 allow_dynamic_registration = true
+
+# In-app feedback. Inserts with the caller's JWT so RLS scopes the row to
+# them; the gateway check is the first line of that.
+[functions.submit-feedback]
+verify_jwt = true
