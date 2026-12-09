@@ -16,9 +16,12 @@ export function MissingHSADateBanner({ onDateSet }: MissingHSADateBannerProps) {
 
   return (
     <>
-      <Alert
-        className={`mb-6 bg-yellow-500/10 border-yellow-500/20 relative z-[var(--z-toast)] ${dialogOpen ? "invisible" : ""}`}
-      >
+      {/* No z-index of its own. It used to sit at --z-toast (70), above the
+          modal layer (50), so it drew on top of every dialog opened on the
+          page -- feedback, splits, rules -- and had to hide itself while its
+          own dialog was open to avoid covering that too. A page banner
+          belongs in normal flow, under the modal overlay. */}
+      <Alert className="mb-6 bg-yellow-500/10 border-yellow-500/20">
         <AlertCircle className="h-4 w-4 text-yellow-600" />
         <AlertTitle className="text-yellow-900 dark:text-yellow-100">
           Important: Set your HSA opened date

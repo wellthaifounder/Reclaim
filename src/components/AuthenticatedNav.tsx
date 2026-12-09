@@ -15,6 +15,7 @@ import {
   Building2,
   HelpCircle,
   Camera,
+  MessageSquarePlus,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import { OnboardingProgressBar } from "@/components/onboarding/OnboardingProgressBar";
 import { FF } from "@/lib/featureFlags";
+import { FeedbackDialog } from "@/components/feedback/FeedbackDialog";
 
 interface AuthenticatedNavProps {
   unreviewedTransactions?: number;
@@ -51,6 +53,9 @@ export const AuthenticatedNav = ({
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Lives here, not inside the sheet, so closing the menu to show the form
+  // does not unmount the form with it.
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const handleSignOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
@@ -210,9 +215,13 @@ export const AuthenticatedNav = ({
                     <Menu className="h-5 w-5" aria-hidden="true" />
                   </Button>
                 </SheetTrigger>
+                {/* overflow-y-auto: the sheet is full-height with no scroll
+                    of its own, so on a phone everything under Appearance
+                    (Settings, Send feedback, Sign Out) sat below the screen
+                    edge with no way to reach it. */}
                 <SheetContent
                   side="right"
-                  className="w-[300px] sm:w-[400px] bg-background z-[70]"
+                  className="w-[300px] sm:w-[400px] bg-background z-[70] overflow-y-auto"
                 >
                   <SheetHeader className="border-b pb-4 mb-4">
                     <SheetTitle>Menu</SheetTitle>
@@ -277,6 +286,20 @@ export const AuthenticatedNav = ({
                         Settings
                       </Button>
                       <Button
+                        variant="ghost"
+                        className="justify-start w-full"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          setFeedbackOpen(true);
+                        }}
+                      >
+                        <MessageSquarePlus
+                          className="h-5 w-5 mr-3"
+                          aria-hidden="true"
+                        />
+                        Send feedback
+                      </Button>
+                      <Button
                         variant="outline"
                         className="justify-start w-full"
                         onClick={() => {
@@ -296,6 +319,10 @@ export const AuthenticatedNav = ({
           </div>
         </div>
       </nav>
+
+      {/* Mobile and tablet only reach this from the menu sheet above; the
+          desktop sidebar has its own entry point to the same form. */}
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
 
       {/* Wave 3 experiment: when SCOPE_GET_STARTED_TO_DASHBOARD is on, the
           Get-Started ribbon only appears on /dashboard. Avoids the "shame

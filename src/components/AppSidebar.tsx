@@ -6,10 +6,13 @@ import {
   ClipboardCheck,
   LayoutDashboard,
   Building2,
+  MessageSquarePlus,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { NavLink } from "@/components/NavLink";
+import { FeedbackDialog } from "@/components/feedback/FeedbackDialog";
 import { useHSA } from "@/contexts/HSAContext";
 import { useSubscription } from "@/contexts/SubscriptionContext";
 import {
@@ -97,6 +100,7 @@ export function AppSidebar({ unreviewedTransactions = 0 }: AppSidebarProps) {
   const { hasHSA, userIntent } = useHSA();
   const { tier } = useSubscription();
   const navigate = useNavigate();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // Show HSA features if user selected HSA intent or actually has an HSA
   const showHSAFeatures =
@@ -159,8 +163,19 @@ export function AppSidebar({ unreviewedTransactions = 0 }: AppSidebarProps) {
           <SidebarGroupLabel>Account</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {/* "Manage Reviews" (admin) and "Share Feedback" removed
-                  2026-08-19 with the provider-reviews pages. */}
+              {/* "Manage Reviews" (admin) and the provider-review "Share
+                  Feedback" went 2026-08-19 with the provider-reviews pages.
+                  "Send feedback" below is app feedback to the Reclaim team,
+                  and opens a form in place rather than navigating. */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Send feedback"
+                  onClick={() => setFeedbackOpen(true)}
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                  {open && <span>Send feedback</span>}
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="Settings">
                   <NavLink to="/settings">
@@ -191,6 +206,7 @@ export function AppSidebar({ unreviewedTransactions = 0 }: AppSidebarProps) {
           </button>
         </SidebarFooter>
       )}
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </Sidebar>
   );
 }
