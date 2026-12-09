@@ -28,13 +28,24 @@
 //     behind the gateway's JWT check and inbound mail would stop arriving.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2";
 import {
   ACCEPTED_IMAGE_MIME,
   OcrError,
   processReceiptOcr,
 } from "../_shared/receiptOcrProcessor.ts";
 import { classifyAndPersist } from "../_shared/expenseClassifier.ts";
+import {
+  CHARGE_DAYS_AFTER,
+  CHARGE_DAYS_BEFORE,
+  type ChargeCandidate,
+  emailBodyText,
+  pickCharge,
+} from "../_shared/orderEmail.ts";
+import type { OcrResult } from "../_shared/receiptOcrProcessor.ts";
 
 const INBOUND_DOMAIN =
   Deno.env.get("INBOUND_EMAIL_DOMAIN") || "inbound.wellth-ai.app";
@@ -63,6 +74,266 @@ interface EmailReceivedData {
   message_id?: string;
   subject?: string;
   created_at?: string;
+}
+
+// ── Order emails (item 2) ─────────────────────────────────────────────────
+
+// deno-lint-ignore no-explicit-any
+type Db = SupabaseClient<any, "public", any>;
+
+async function shortHash(s: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(s),
+  );
+  return Array.from(new Uint8Array(digest).slice(0, 8))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function shiftDate(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Read an order-confirmation email body and file it.
+ *
+ * The body is stored as a plain-text document (never as HTML: a stored HTML
+ * file would be served back with its scripts) and read with the receipt
+ * prompt, which returns each line with an eligibility guess. Then:
+ *
+ *   - the bank charge it was paid with is found (pickCharge);
+ *   - if that charge already has exactly one expense, the document is
+ *     attached to it -- a second expense for the same charge would be a
+ *     double claim waiting to happen;
+ *   - if the charge was split into several expenses, the document is saved
+ *     unattached and the Documents matcher offers it on each;
+ *   - otherwise a new expense is created, linked to the charge when found.
+ *
+ * Returns 1 when something was filed, else 0. Logs counts only, never the
+ * body, vendor or items (PHI).
+ */
+async function captureOrderBody(
+  supabase: Db,
+  opts: {
+    userId: string;
+    emailId: string;
+    dedupeKey: string;
+    subject: string | null;
+    receivedAt: string;
+    resendApiKey: string;
+  },
+): Promise<number> {
+  const res = await fetch(
+    `https://api.resend.com/emails/receiving/${opts.emailId}?html_format=cid`,
+    { headers: { Authorization: `Bearer ${opts.resendApiKey}` } },
+  );
+  if (!res.ok) {
+    console.warn("[inbound-email] email body fetch failed:", res.status);
+    return 0;
+  }
+  const email = await res.json();
+  const text = emailBodyText(email?.text, email?.html);
+  if (text.length < 40) return 0;
+
+  const bytes = new TextEncoder().encode(text);
+  let ocr: OcrResult;
+  try {
+    ocr = await processReceiptOcr(bytesToBase64(bytes), "text/plain");
+  } catch (e) {
+    if (e instanceof OcrError) {
+      console.warn("[inbound-email] body read failed:", e.status);
+      return 0;
+    }
+    throw e;
+  }
+  // Not an order or receipt (a newsletter, a shipping notice with no prices).
+  if (ocr.amount == null || ocr.amount <= 0) {
+    console.log("[inbound-email] body has no order total; skipped");
+    return 0;
+  }
+
+  const userId = opts.userId;
+  const orderDate = ocr.date ?? ocr.serviceDate ?? opts.receivedAt.slice(0, 10);
+  const vendor = ocr.vendor || "Order";
+  const hash = await shortHash(`${userId}:${opts.dedupeKey}`);
+  const fileName = `order-email-${hash}.txt`;
+
+  // A redelivered webhook: this body is already filed.
+  const { data: already } = await supabase
+    .from("receipts")
+    .select("id")
+    .eq("user_id", userId)
+    .like("file_path", `%/${fileName}`)
+    .limit(1);
+  if (already && already.length > 0) return 0;
+
+  // ── The bank charge ───────────────────────────────────────────────────
+  const { data: candidates } = await supabase
+    .from("transactions")
+    .select(
+      "id, amount, signed_amount, transaction_date, vendor, description, merchant_normalized, invoice_id",
+    )
+    .eq("user_id", userId)
+    .gte("transaction_date", shiftDate(orderDate, -CHARGE_DAYS_BEFORE))
+    .lte("transaction_date", shiftDate(orderDate, CHARGE_DAYS_AFTER))
+    .gte("amount", ocr.amount - 0.005)
+    .lte("amount", ocr.amount + 0.005)
+    .limit(50);
+  const charge = pickCharge((candidates ?? []) as ChargeCandidate[], {
+    amount: ocr.amount,
+    date: orderDate,
+    vendor: ocr.vendor,
+  }) as (ChargeCandidate & { invoice_id: string | null }) | null;
+
+  let expenseIds: string[] = [];
+  if (charge) {
+    const { data: onCharge } = await supabase
+      .from("invoices")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("source_transaction_id", charge.id);
+    expenseIds = (onCharge ?? []).map((r: { id: string }) => r.id);
+    if (charge.invoice_id && !expenseIds.includes(charge.invoice_id)) {
+      expenseIds.push(charge.invoice_id);
+    }
+  }
+
+  let invoiceId: string | null = null;
+  let created = false;
+  if (expenseIds.length === 1) {
+    invoiceId = expenseIds[0];
+  } else if (expenseIds.length === 0) {
+    const { data: invoice, error: invErr } = await supabase
+      .from("invoices")
+      .insert({
+        user_id: userId,
+        vendor,
+        amount: ocr.amount,
+        date: orderDate,
+        category: ocr.category || "Pharmacy",
+        invoice_number: ocr.invoiceNumber,
+        eligibility_state: "unknown",
+        documentation_state: "complete",
+        claim_state: "unclaimed",
+        amount_paid: ocr.amount,
+        reimbursable_amount: ocr.amount,
+        patient_name: null,
+        source: "email",
+        source_email_message_id: opts.dedupeKey,
+        source_email_received_at: opts.receivedAt,
+        source_transaction_id: charge?.id ?? null,
+        notes: null,
+      })
+      .select("id")
+      .single();
+    if (invErr) {
+      if (invErr.code === "23505") return 0;
+      console.warn(
+        "[inbound-email] order invoice insert failed:",
+        invErr.message,
+      );
+      return 0;
+    }
+    invoiceId = invoice.id;
+    created = true;
+    if (charge && !charge.invoice_id) {
+      // The single-link column, so the transaction shows its expense. The
+      // auto-capture trigger sees invoice_id and will not add a second one
+      // when the charge is later confirmed as medical.
+      await supabase
+        .from("transactions")
+        .update({
+          invoice_id: invoiceId,
+          reconciliation_status: "linked_to_invoice",
+        })
+        .eq("id", charge.id)
+        .eq("user_id", userId);
+    }
+  }
+  // expenseIds.length > 1: a split charge. Saved unattached (invoiceId null).
+
+  // ── The document ──────────────────────────────────────────────────────
+  const filePath = `${userId}/${invoiceId ?? "documents"}/${fileName}`;
+  const { error: upErr } = await supabase.storage
+    .from("receipts")
+    .upload(filePath, bytes, { contentType: "text/plain; charset=utf-8" });
+  if (upErr) {
+    console.warn("[inbound-email] order body upload failed:", upErr.message);
+    return created ? 1 : 0;
+  }
+  const { data: receipt } = await supabase
+    .from("receipts")
+    .insert({
+      invoice_id: invoiceId,
+      user_id: userId,
+      file_path: filePath,
+      file_name: "Order email.txt",
+      file_type: "text/plain",
+      document_type: "receipt",
+      description: opts.subject?.trim() || null,
+    })
+    .select("id")
+    .single();
+  if (!receipt) return created ? 1 : 0;
+
+  await supabase.from("receipt_ocr_data").insert({
+    receipt_id: receipt.id,
+    scan_status: "read",
+    extracted_amount: ocr.amount,
+    extracted_vendor: ocr.vendor,
+    extracted_date: ocr.date,
+    extracted_category: ocr.category,
+    confidence_score: ocr.confidence,
+    extracted_invoice_number: ocr.invoiceNumber,
+    extracted_service_date: ocr.serviceDate,
+    extracted_bill_date: ocr.billDate,
+    extracted_document_type: ocr.documentType,
+    extracted_items: ocr.itemsBought,
+    metadata_full: ocr.lineItems.length ? { line_items: ocr.lineItems } : null,
+    metadata_confidence: ocr.metadataConfidence,
+    extraction_warnings: ocr.warnings,
+    raw_response: ocr.rawResponse,
+  });
+
+  if (created && invoiceId) {
+    try {
+      await classifyAndPersist(supabase, {
+        invoiceId,
+        vendor,
+        amount: ocr.amount,
+        date: orderDate,
+        category: ocr.category || "Pharmacy",
+        notes: null,
+        patientName: null,
+        ocr: {
+          extractedVendor: ocr.vendor,
+          extractedDate: ocr.date,
+          extractedServiceDate: ocr.serviceDate,
+          extractedInvoiceNumber: ocr.invoiceNumber,
+          extractedInsurance: ocr.insurance,
+          metadataConfidence: ocr.metadataConfidence,
+          extractionWarnings: ocr.warnings,
+        },
+      });
+    } catch (e) {
+      console.warn(
+        "[inbound-email] classify failed on order:",
+        e instanceof Error ? e.message : e,
+      );
+    }
+  }
+
+  console.log(
+    "[inbound-email] order body filed:",
+    created ? "new expense" : invoiceId ? "attached" : "unattached",
+    charge ? "charge found" : "no charge",
+    "lines",
+    ocr.lineItems.length,
+  );
+  return 1;
 }
 
 // Base64-encode bytes in chunks. A naive btoa(String.fromCharCode(...bytes))
@@ -388,6 +659,10 @@ serve(async (req) => {
           extracted_bill_date: ocr.billDate,
           metadata_confidence: ocr.metadataConfidence,
           extraction_warnings: ocr.warnings,
+          extracted_items: ocr.itemsBought,
+          metadata_full: ocr.lineItems.length
+            ? { line_items: ocr.lineItems }
+            : null,
           raw_response: ocr.rawResponse,
         });
 
@@ -421,6 +696,19 @@ serve(async (req) => {
       }
 
       captured++;
+    }
+
+    // ── 5. No usable attachment: the order may be in the body ──────────────
+    // Amazon, Walmart and Target put the order in the email itself.
+    if (captured === 0) {
+      captured += await captureOrderBody(supabase, {
+        userId,
+        emailId: data.email_id,
+        dedupeKey: `${data.message_id ?? data.email_id}#body`,
+        subject: data.subject ?? null,
+        receivedAt,
+        resendApiKey,
+      });
     }
 
     console.log("[inbound-email] captured", captured, "receipt(s)");
