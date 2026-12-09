@@ -79,6 +79,10 @@ import {
 import { toast } from "sonner";
 import { logError } from "@/utils/errorHandler";
 import {
+  differenceLabel,
+  LinkDepositDialog,
+} from "@/components/substantiation/LinkDepositDialog";
+import {
   generateSubstantiationRecordPDF,
   generateSubstantiationRecordCSV,
   downloadBlob,
@@ -506,6 +510,7 @@ export default function Substantiation() {
 
   // Workstream E5 — withdrawing a claim.
   const [voidTarget, setVoidTarget] = useState<PastRecord | null>(null);
+  const [linkTarget, setLinkTarget] = useState<PastRecord | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voiding, setVoiding] = useState(false);
 
@@ -556,7 +561,12 @@ export default function Substantiation() {
         // generated after its deposit posted was never matched by anything.
         // The scan is idempotent and never revives a dismissed match, so
         // running it on every visit is safe and is what closes that gap.
-        supabase.rpc("match_reimbursement_deposits", { p_user_id: user.id }),
+        // 400 days, not the default 120: a claim filed in the spring is
+        // sometimes paid, or only recorded here, months later.
+        supabase.rpc("match_reimbursement_deposits", {
+          p_user_id: user.id,
+          p_lookback_days: 400,
+        }),
       ]);
 
       const { data: matchRows } = await supabase
@@ -1756,13 +1766,27 @@ export default function Substantiation() {
                             claimed" is the difference between a custodian fee
                             and a partly denied claim, and only the user knows
                             which — so they have to be told there is one. */}
-                        {head.amount_gap > 0.01 && (
-                          <p className="text-xs mt-2 font-medium text-amber-800">
-                            That is {formatCurrency(head.amount_gap)} less than
-                            the {batched ? "total claimed" : "amount claimed"}.
-                            Confirm only if you're happy that settles it.
-                          </p>
-                        )}
+                        {head.amount_gap > 0.01 &&
+                          (() => {
+                            // amount_gap is unsigned. Work out the direction:
+                            // a deposit can be more than the claim as well
+                            // as less, and "less" was the only word shown.
+                            const claimed = group.reduce(
+                              (s, g) => s + g.record_total,
+                              0,
+                            );
+                            const diff = head.transaction_amount - claimed;
+                            return (
+                              <p className="text-xs mt-2 font-medium text-amber-800">
+                                The deposit was{" "}
+                                {differenceLabel(diff).replace(
+                                  "the claim",
+                                  batched ? "the total claimed" : "the claim",
+                                )}
+                                . Confirm only if you're happy that settles it.
+                              </p>
+                            );
+                          })()}
                         {head.signals.includes("hsa_transfer") && (
                           <p className="text-xs mt-1 text-muted-foreground">
                             We matched this to money leaving your HSA.
@@ -1994,6 +2018,20 @@ export default function Substantiation() {
                         be discarded the same way: nothing was locked, so
                         voiding one releases nothing and simply retires the
                         document. */}
+                    {/* For a deposit the matcher didn't suggest: paid
+                        short, paid late, or paid before the claim was
+                        recorded here. */}
+                    {r.purpose === "claim" && r.status === "sent" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setLinkTarget(r)}
+                      >
+                        <Banknote className="h-3.5 w-3.5 mr-1.5" />
+                        Link a deposit
+                      </Button>
+                    )}
+
                     {((r.purpose === "claim" && r.status === "sent") ||
                       (r.purpose === "record" && r.status === "generated")) && (
                       <Button
@@ -2037,6 +2075,23 @@ export default function Substantiation() {
           kept — so you can rebuild any packet from this list at any time.
         </p>
       </div>
+
+      <LinkDepositDialog
+        claim={linkTarget}
+        onOpenChange={(open) => {
+          if (!open) setLinkTarget(null);
+        }}
+        onLinked={(claimId) => {
+          setPastRecords((prev) =>
+            prev.map((r) =>
+              r.id === claimId ? { ...r, status: "reimbursed" as const } : r,
+            ),
+          );
+          setPendingMatches((prev) =>
+            prev.filter((p) => p.record_id !== claimId),
+          );
+        }}
+      />
 
       {/* Workstream E5 — withdrawing a claim. Confirmed rather than immediate:
           it changes what several expenses are available for, and the number
