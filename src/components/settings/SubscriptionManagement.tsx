@@ -1,3 +1,4 @@
+import { formatTierPrice } from "@/lib/pricing";
 import {
   Card,
   CardContent,
@@ -89,7 +90,7 @@ export const SubscriptionManagement = () => {
               <Card className="border-primary/20">
                 <CardHeader>
                   <CardTitle className="text-lg">Plus</CardTitle>
-                  <CardDescription>$19/month</CardDescription>
+                  <CardDescription>{formatTierPrice("plus")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <ul className="space-y-2 text-sm">
@@ -121,7 +122,9 @@ export const SubscriptionManagement = () => {
                     <Crown className="h-5 w-5 text-primary" />
                     Premium
                   </CardTitle>
-                  <CardDescription>$49/month</CardDescription>
+                  <CardDescription>
+                    {formatTierPrice("premium")}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <ul className="space-y-2 text-sm">

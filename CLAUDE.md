@@ -441,11 +441,13 @@ Before committing any changes:
 
 ## Subscription Tiers
 
-| Tier    | Price     | Key Features                           |
-| ------- | --------- | -------------------------------------- |
-| Free    | $0        | Basic tracking, receipt scanning       |
-| Plus    | $9.99/mo  | AI bill review, unlimited HSA accounts |
-| Premium | $19.99/mo | Priority support, custom reports, API  |
+| Tier    | Key Features                           |
+| ------- | -------------------------------------- |
+| Free    | Basic tracking, receipt scanning       |
+| Plus    | AI bill review, unlimited HSA accounts |
+| Premium | Priority support, custom reports, API  |
+
+**Prices live only in `src/lib/pricing.ts`.** Never type a plan price anywhere else -- not in a component, not in docs. The amount charged is the Stripe Price id in `create-checkout`'s `TIER_PRICES`; a price change touches both files and the Stripe dashboard. (Until 2026-12 the docs said $9.99/$19.99 while the app showed $19/$49, and the pricing page advertised an annual discount that checkout could not sell.)
 
 Check subscription with `useSubscription()` hook from `src/contexts/SubscriptionContext.tsx`.
 
@@ -522,7 +524,7 @@ without a deliberate decision, and never remove the kill switch to "clean up".
 
 ### 2026-09-19
 
-**Issue:** Every IRS limit the app displayed was a year stale for all of 2026. `regulatoryLimits.ts` already held the 2026 figures, but labelled "preview, informational only", while the `*_CURRENT` aliases and `CURRENT_TAX_YEAR` still pointed at 2025 -- and the aliases are what the Guide and the investment tracker actually read. One consumer (`HSAInvestmentTracker`) bypassed the alias and imported `HSA_LIMITS_2025` directly, and the Guide hardcoded a "$4,300 grows to ~$8,500" worked example. Adding the new year's numbers and *not moving the aliases* looks like completing the January checklist while changing nothing a user sees.
+**Issue:** Every IRS limit the app displayed was a year stale for all of 2026. `regulatoryLimits.ts` already held the 2026 figures, but labelled "preview, informational only", while the `*_CURRENT` aliases and `CURRENT_TAX_YEAR` still pointed at 2025 -- and the aliases are what the Guide and the investment tracker actually read. One consumer (`HSAInvestmentTracker`) bypassed the alias and imported `HSA_LIMITS_2025` directly, and the Guide hardcoded a "$4,300 grows to ~$8,500" worked example. Adding the new year's numbers and _not moving the aliases_ looks like completing the January checklist while changing nothing a user sees.
 **Fix:** Moved the aliases and `CURRENT_TAX_YEAR` to 2026, added the missing `FSA_LIMITS_2026` ($3,400 / $680 carryover, Rev. Proc. 2025-32), pointed the tracker at the alias, and made the Guide's example compute from it. **Rule:** the January update is not done until the aliases move; consumers import `*_CURRENT`, never a pinned year, and no page quotes an IRS figure as a literal.
 
 ---
