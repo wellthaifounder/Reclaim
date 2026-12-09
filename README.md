@@ -267,8 +267,10 @@ npm run test:mcp     # MCP connector tests (requires Deno)
 Wellth.ai offers three subscription tiers:
 
 - **Free** - Basic expense tracking and receipt scanning
-- **Plus ($9.99/month)** - AI bill review, unlimited HSA accounts, advanced analytics
-- **Premium ($19.99/month)** - Priority support, custom reports, API access
+- **Plus** - AI bill review, unlimited HSA accounts, advanced analytics
+- **Premium** - Priority support, custom reports, API access
+
+Prices are defined in one place, `src/lib/pricing.ts`; every screen reads them from there. The amount actually charged is the Stripe Price referenced in `supabase/functions/create-checkout/index.ts`, so change both together.
 
 See [Pricing Documentation](docs/design/pricing-tiers.md) for feature comparison.
 
