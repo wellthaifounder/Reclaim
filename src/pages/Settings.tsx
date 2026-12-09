@@ -88,13 +88,23 @@ interface BankConnection {
  * reason the Transactions tab does: it survives a refresh and can be linked
  * to. "account" is the default and is spelled by the parameter's absence.
  */
-const SETTINGS_SECTIONS = ["account", "household", "banks", "app"] as const;
+// "banks" keeps its value even though the tab now holds connections rather
+// than rules: ?section=banks#claude-connector is a link already in use (the
+// OAuth consent page and connector setup instructions point at it).
+const SETTINGS_SECTIONS = [
+  "account",
+  "household",
+  "banks",
+  "rules",
+  "app",
+] as const;
 type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
   account: "Account",
   household: "Household & HSA",
-  banks: "Banks & rules",
+  banks: "Banks & connections",
+  rules: "Categorization rules",
   app: "App",
 };
 
@@ -115,7 +125,7 @@ const SECTION_FOR_ANCHOR: Record<string, SettingsSection> = {
   family: "household",
   "hsa-accounts": "household",
   "bank-accounts": "banks",
-  "categorization-rules": "banks",
+  "categorization-rules": "rules",
   "claude-connector": "banks",
   appearance: "app",
   install: "app",
@@ -128,7 +138,7 @@ function sectionForAnchor(anchor: string): SettingsSection | null {
   // rule -- /settings#rule-<uuid>, set on RuleRow in
   // CategorizationRulesManager.tsx. The id carries a uuid, so it is matched by
   // prefix rather than listed.
-  if (anchor.startsWith("rule-")) return "banks";
+  if (anchor.startsWith("rule-")) return "rules";
   return null;
 }
 
@@ -454,12 +464,12 @@ const Settings = () => {
         <div className="mb-8">
           <PageHeader
             title="Settings"
-            description="Your details, your household and HSA, the banks you've connected, and how Reclaim behaves"
+            description="Your details, your household and HSA, the banks you've connected, your categorization rules, and how Reclaim behaves"
           />
         </div>
 
         <Tabs value={section} onValueChange={setSection}>
-          {/* Wraps rather than scrolls: four labels fit two-up at 390px, and a
+          {/* Wraps rather than scrolls: the labels wrap onto extra rows at 390px, and a
               horizontally scrolling tab strip hides whichever tab falls off
               the right edge with nothing to say it is there. */}
           <TabsList className="mb-6 flex h-auto max-w-full flex-wrap justify-start">
@@ -471,6 +481,9 @@ const Settings = () => {
             </TabsTrigger>
             <TabsTrigger value="banks">
               {SETTINGS_SECTION_LABELS.banks}
+            </TabsTrigger>
+            <TabsTrigger value="rules">
+              {SETTINGS_SECTION_LABELS.rules}
             </TabsTrigger>
             <TabsTrigger value="app">{SETTINGS_SECTION_LABELS.app}</TabsTrigger>
           </TabsList>
@@ -772,15 +785,6 @@ const Settings = () => {
             Cards now come from Bank Accounts above, where connecting them is
             what makes them real. */}
 
-            {/* Workstream C3 — rules were previously written silently with no
-              screen at all, so a mislabelled vendor was permanent. Spec D24:
-              this is now the only place rules are managed (Transactions used
-              to open a second copy of this same panel as a dialog) — the id
-              is the scroll target for that page's "Rules" button. */}
-            <div id="categorization-rules" className="scroll-mt-20">
-              <CategorizationRulesManager />
-            </div>
-
             <div id="claude-connector" className="scroll-mt-20">
               <ClaudeConnectorCard />
             </div>
@@ -794,6 +798,19 @@ const Settings = () => {
                 land in Documents and are matched like any other (S3, S4).
                 EmailForwardingCard and inbound-email-webhook are kept for
                 that. */}
+          </TabsContent>
+
+          {/* Rules have their own tab (2026-12-09): with ~100 of them they
+              buried the Claude Connector card that used to sit below them. */}
+          <TabsContent value="rules" className="space-y-6">
+            {/* Workstream C3 — rules were previously written silently with no
+              screen at all, so a mislabelled vendor was permanent. Spec D24:
+              this is now the only place rules are managed (Transactions used
+              to open a second copy of this same panel as a dialog) — the id
+              is the scroll target for that page's "Rules" button. */}
+            <div id="categorization-rules" className="scroll-mt-20">
+              <CategorizationRulesManager />
+            </div>
           </TabsContent>
 
           <TabsContent value="app" className="space-y-6">
