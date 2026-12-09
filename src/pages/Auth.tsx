@@ -17,6 +17,21 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ReclaimLogo } from "@/components/ReclaimLogo";
 import { toast } from "sonner";
 import { z } from "zod";
+import { takePendingConsentPath } from "@/lib/oauthConsentPath";
+
+/**
+ * After sign-in: back to a parked connector consent screen, else home.
+ * Remembered once taken, because the mount-time session check and the
+ * SIGNED_IN event can both fire on a Google redirect, and the second must
+ * not send the user to the dashboard mid-consent.
+ */
+let consentReturnPath: string | null = null;
+function afterSignIn(): string {
+  consentReturnPath ??= takePendingConsentPath(sessionStorage);
+  const path = consentReturnPath ?? "/dashboard";
+  if (consentReturnPath) setTimeout(() => (consentReturnPath = null), 5000);
+  return path;
+}
 
 const PRIVACY_POLICY_VERSION = "2026-04-24";
 
@@ -152,7 +167,7 @@ const Auth = () => {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      if (session) navigate("/dashboard");
+      if (session) navigate(afterSignIn());
     };
     checkUser();
 
@@ -177,7 +192,7 @@ const Auth = () => {
           }
           sessionStorage.removeItem("pendingTermsAcceptance");
         }
-        navigate("/dashboard");
+        navigate(afterSignIn());
       }
     });
 

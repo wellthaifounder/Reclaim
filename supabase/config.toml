@@ -74,3 +74,21 @@ verify_jwt = true
 
 [functions.redact-phi]
 verify_jwt = true
+
+# Claude connector (remote MCP endpoint). The gateway JWT check is off because
+# MCP clients must reach the endpoint WITHOUT a token to discover how to sign
+# in (401 + WWW-Authenticate, then the public metadata document). Every tool
+# call is authenticated inside the function by authenticateBearer(), which
+# calls auth.getUser() and refuses non-connector tokens. See
+# supabase/functions/mcp/index.ts. Do not flip this to true — it would make
+# the connector impossible to add in Claude.
+[functions.mcp]
+verify_jwt = false
+
+# OAuth 2.1 server (beta) — issues the tokens the MCP endpoint accepts.
+# Local only: production is configured in the dashboard (Authentication →
+# OAuth Server), see README "Connect Claude to Reclaim".
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = true

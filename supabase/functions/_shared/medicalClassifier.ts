@@ -141,7 +141,7 @@ export interface ClassificationResult {
 // expense, whatever the merchant name says. Without these, paying off a credit
 // card used at a pharmacy classifies as medical, and so does moving money into
 // an HSA.
-const EXCLUDED_PFC_PRIMARY: ReadonlySet<string> = new Set([
+export const EXCLUDED_PFC_PRIMARY: ReadonlySet<string> = new Set([
   "LOAN_PAYMENTS",
   "TRANSFER_IN",
   "TRANSFER_OUT",
@@ -153,12 +153,12 @@ const EXCLUDED_PFC_PRIMARY: ReadonlySet<string> = new Set([
 // medical expense — IRS Pub 502 covers care for people, not pets. Service
 // animals are the exception, which is exactly why user preference (tier 1)
 // outranks this exclusion.
-const EXCLUDED_PFC_DETAILED: ReadonlySet<string> = new Set([
+export const EXCLUDED_PFC_DETAILED: ReadonlySet<string> = new Set([
   "MEDICAL_VETERINARY_SERVICES",
 ]);
 
 // ── Plaid personal_finance_category (v2) ──────────────────────────────────
-const MEDICAL_PFC_DETAILED: ReadonlySet<string> = new Set([
+export const MEDICAL_PFC_DETAILED: ReadonlySet<string> = new Set([
   "MEDICAL_DENTAL_CARE",
   "MEDICAL_EYE_CARE",
   "MEDICAL_NURSING_CARE",
@@ -213,7 +213,7 @@ const AUTO_FILE_MAX_AMOUNT = 200;
 // expense nor move any total — the only thing that happens is the transaction
 // becomes visible to ExpenseSplitDialog, which can pull the medical portion
 // out.
-const OTC_PFC_DETAILED: ReadonlySet<string> = new Set([
+export const OTC_PFC_DETAILED: ReadonlySet<string> = new Set([
   "FOOD_AND_DRINK_GROCERIES",
   "GENERAL_MERCHANDISE_SUPERSTORES",
   "GENERAL_MERCHANDISE_DISCOUNT_STORES",

@@ -52,6 +52,7 @@ const Substantiate = lazy(() => import("./pages/Substantiate"));
 const Substantiation = lazy(() => import("./pages/Substantiation"));
 const Documents = lazy(() => import("./pages/Documents"));
 const Settings = lazy(() => import("./pages/Settings"));
+const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const Install = lazy(() => import("./pages/Install"));
 // /checkout removed 2026-08-19: it read a Stripe client secret from
 // sessionStorage that only the tripwire offer page ever set, so it became
@@ -102,7 +103,8 @@ const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (_error, query) => {
       const meta = query.meta as
-        { errorMessage?: string; suppressErrorToast?: boolean } | undefined;
+        | { errorMessage?: string; suppressErrorToast?: boolean }
+        | undefined;
       if (meta?.suppressErrorToast) return;
       toast.error(
         meta?.errorMessage ??
@@ -388,6 +390,19 @@ const App = () => (
                           <ProtectedRoute>
                             <ErrorBoundary>
                               <Settings />
+                            </ErrorBoundary>
+                          </ProtectedRoute>
+                        }
+                      />
+
+                      {/* Claude connector: Supabase's OAuth 2.1 server sends
+                          the user here to approve or deny an app. */}
+                      <Route
+                        path="/oauth/consent"
+                        element={
+                          <ProtectedRoute>
+                            <ErrorBoundary>
+                              <OAuthConsent />
                             </ErrorBoundary>
                           </ProtectedRoute>
                         }

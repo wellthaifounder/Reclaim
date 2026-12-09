@@ -54,6 +54,7 @@ import {
 import { PlaidLink } from "@/components/PlaidLink";
 import { CategorizationRulesManager } from "@/components/transactions/CategorizationRulesManager";
 import { HSAAccountManager } from "@/components/hsa/HSAAccountManager";
+import { ClaudeConnectorCard } from "@/components/settings/ClaudeConnectorCard";
 import { logError } from "@/utils/errorHandler";
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
@@ -115,6 +116,7 @@ const SECTION_FOR_ANCHOR: Record<string, SettingsSection> = {
   "hsa-accounts": "household",
   "bank-accounts": "banks",
   "categorization-rules": "banks",
+  "claude-connector": "banks",
   appearance: "app",
   install: "app",
   notifications: "app",
@@ -777,6 +779,10 @@ const Settings = () => {
               is the scroll target for that page's "Rules" button. */}
             <div id="categorization-rules" className="scroll-mt-20">
               <CategorizationRulesManager />
+            </div>
+
+            <div id="claude-connector" className="scroll-mt-20">
+              <ClaudeConnectorCard />
             </div>
 
             {/* Email forwarding is hidden for v1 (founder decision,
