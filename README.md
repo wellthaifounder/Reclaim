@@ -177,6 +177,48 @@ Wellth.ai implements comprehensive security measures:
 
 For vulnerability reporting, see [SECURITY.md](docs/security/SECURITY.md).
 
+## Connect Claude to Reclaim (MCP connector)
+
+Reclaim exposes a remote [MCP](https://modelcontextprotocol.io) endpoint so a user can add Reclaim to Claude as a custom connector and ask things like _"what did I spend at pharmacies this year that I haven't claimed?"_ Claude only ever sees the signed-in user's own data.
+
+**Endpoint:** `https://<project-ref>.supabase.co/functions/v1/mcp` (Streamable HTTP; the exact URL is shown in the app under **Settings → Banks → Claude Connector**). Code: `supabase/functions/mcp/`.
+
+### Tools
+
+| Tool                    | What it returns                                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_transactions`     | Transactions in a date range (filters: account, merchant, category, amount; paginated by `cursor`): date, amount, merchant, Plaid category, MCC, account, pending flag          |
+| `get_transaction`       | One transaction plus its linked expense, documents, provider and receipt line items                                                                                             |
+| `list_accounts`         | Connected accounts: institution, name, type, last 4 digits, HSA flag                                                                                                            |
+| `search_hsa_candidates` | Spending tiered **likely** (pharmacy, medical, dental, vision, lab, hospital) or **maybe** (Walmart, Target, Costco, Amazon, groceries), each with its reason                   |
+| `set_hsa_status`        | Only when the user turns on **Let Claude suggest HSA decisions**. Records an `eligible` / `ineligible` _suggestion_ that waits in the review queue; it never creates an expense |
+
+Never returned: Plaid access tokens, full account numbers, patient names, insurance details, raw OCR text, or file names/paths. Each user is limited to 60 tool calls a minute and 2,000 a day; every call is logged to `mcp_tool_calls` (tool, status, row count, duration, connector id, never the arguments or results).
+
+### One-time setup (Supabase dashboard)
+
+1. **Authentication → OAuth Server:** turn on the OAuth 2.1 server, turn on **Dynamic client registration**, and set the authorization path to `/oauth/consent`. Site URL must be `https://www.wellth-ai.app`.
+2. **Database:** apply migration `20261209120000_mcp_connector.sql` (`supabase db push`).
+3. **Functions:** merging to `main` deploys `mcp` with the gateway JWT check off (derived from its `SECURITY-EXEMPTION` marker); the function checks every token itself.
+
+### Add it in Claude
+
+1. In Claude, open **Customize → Connectors** and click **Add custom connector** (on Team/Enterprise an Owner adds it under **Organization settings → Connectors**).
+2. Paste the endpoint URL. If asked how Claude identifies itself, choose **Register automatically**.
+3. Click **Add**, then **Connect**. You'll land on Reclaim's **Connect an app** screen; sign in if asked, check the app name and the address it will return to, and click **Allow access**.
+4. In a chat, turn the connector on from **+ → Connectors** and ask away.
+
+To disconnect, use **Disconnect** under **Settings → Banks → Claude Connector** in Reclaim (revokes the grant immediately), or remove the connector in Claude.
+
+### Testing
+
+```bash
+npm run test:mcp     # endpoint + tools (Deno), including cross-user scoping
+npm test             # includes the consent-flow helpers
+```
+
+For a live check, run `npx @modelcontextprotocol/inspector` and point it at the endpoint URL.
+
 ## HIPAA Compliance
 
 Wellth.ai meets HIPAA Security Rule requirements:
@@ -216,6 +258,8 @@ npm run build        # Build for production
 npm run build:dev    # Build for development
 npm run preview      # Preview production build
 npm run lint         # Run ESLint
+npm test             # Unit tests (node --test)
+npm run test:mcp     # MCP connector tests (requires Deno)
 ```
 
 ## Subscription Tiers

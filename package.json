@@ -10,6 +10,7 @@
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "test": "node --test src/lib/*.test.ts",
+    "test:mcp": "deno test --node-modules-dir=none --no-lock --allow-env --allow-net=deno.land,esm.sh,registry.npmjs.org supabase/functions/mcp/",
     "preview": "vite preview"
   },
   "dependencies": {
