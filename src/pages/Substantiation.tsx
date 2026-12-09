@@ -91,6 +91,7 @@ import {
 import { buildClaimPacket, type ClaimPacketReport } from "@/lib/claimPacket";
 import { useReimbursementStrategy } from "@/hooks/useReimbursementStrategy";
 import { HSA_CUSTODIANS } from "@/lib/custodianInstructions";
+import { PossibleDoubleClaims } from "@/components/substantiation/PossibleDoubleClaims";
 
 interface EligibleExpense {
   id: string;
@@ -1664,6 +1665,8 @@ export default function Substantiation() {
             description="IRS-defensible bundles of your confirmed eligible expenses. Generate one to claim from your HSA, or to file away as proof you can produce years later."
           />
         </div>
+
+        <PossibleDoubleClaims />
 
         {/* Workstream E4: deposit-match prompts. Confirming is the moment the
             loop closes — the money lands in the ledger, the record closes, and
