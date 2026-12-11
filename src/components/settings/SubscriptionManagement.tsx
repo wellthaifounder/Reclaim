@@ -1,4 +1,4 @@
-import { formatTierPrice } from "@/lib/pricing";
+import { FREE_BETA, formatTierPrice } from "@/lib/pricing";
 import {
   Card,
   CardContent,
@@ -40,7 +40,7 @@ export const SubscriptionManagement = () => {
 
   const tierInfo = {
     free: {
-      name: "Starter",
+      name: FREE_BETA ? "Free beta" : "Starter",
       icon: <Sparkles className="h-5 w-5" />,
       color: "secondary" as const,
     },
@@ -65,9 +65,11 @@ export const SubscriptionManagement = () => {
           <div>
             <CardTitle>Subscription</CardTitle>
             <CardDescription>
-              {tier === "free"
-                ? "Manage your subscription and upgrade options"
-                : "Manage your subscription"}
+              {tier !== "free"
+                ? "Manage your subscription"
+                : FREE_BETA
+                  ? "Reclaim is free while it's in beta"
+                  : "Manage your subscription and upgrade options"}
             </CardDescription>
           </div>
           <Badge
@@ -80,7 +82,19 @@ export const SubscriptionManagement = () => {
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
-        {tier === "free" && (
+        {/* Free beta (see FREE_BETA in lib/pricing.ts): no plans are offered,
+            because the paid plans unlocked nothing and advertised features
+            that did not exist. Existing subscribers still get the billing
+            section below so they can cancel. */}
+        {tier === "free" && FREE_BETA && (
+          <p className="text-sm text-muted-foreground">
+            Everything in Reclaim is included while it's in beta. Before paid
+            plans start, we'll tell you what they include and what they cost.
+            Nothing is ever charged unless you choose a plan.
+          </p>
+        )}
+
+        {tier === "free" && !FREE_BETA && (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
               You're currently on the free Starter plan with up to 50 expenses

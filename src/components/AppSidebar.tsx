@@ -15,6 +15,7 @@ import { NavLink } from "@/components/NavLink";
 import { FeedbackDialog } from "@/components/feedback/FeedbackDialog";
 import { useHSA } from "@/contexts/HSAContext";
 import { useSubscription } from "@/contexts/SubscriptionContext";
+import { FREE_BETA } from "@/lib/pricing";
 import {
   Sidebar,
   SidebarContent,
@@ -189,7 +190,13 @@ export function AppSidebar({ unreviewedTransactions = 0 }: AppSidebarProps) {
         </SidebarGroup>
       </SidebarContent>
 
-      {tier === "free" && open && (
+      {tier === "free" && open && FREE_BETA && (
+        <SidebarFooter className="border-t border-sidebar-border px-4 py-3">
+          {/* Free beta: nothing to upgrade to (see FREE_BETA in lib/pricing.ts). */}
+          <span className="text-xs text-muted-foreground">Free beta</span>
+        </SidebarFooter>
+      )}
+      {tier === "free" && open && !FREE_BETA && (
         <SidebarFooter className="border-t border-sidebar-border px-4 py-3">
           {/* Sends people to the plan choice in Settings rather than straight
               into a Plus checkout. This button used to call

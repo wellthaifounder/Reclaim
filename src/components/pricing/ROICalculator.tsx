@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { TrendingUp, DollarSign } from "lucide-react";
+import { FREE_BETA } from "@/lib/pricing";
 
 export const ROICalculator = () => {
   const [monthlySpending, setMonthlySpending] = useState(500);
@@ -75,8 +76,8 @@ export const ROICalculator = () => {
             </p>
             <p className="text-xs text-muted-foreground">
               Assumes 20% of your medical spending is reimbursable but unclaimed
-              -- an estimate, not a measured average. Compare plans below to see
-              what fits.
+              -- an estimate, not a measured average.
+              {!FREE_BETA && " Compare plans below to see what fits."}
             </p>
           </div>
         </CardContent>
