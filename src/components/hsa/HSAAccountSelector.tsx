@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/select";
 import { useHSAAccounts } from "@/hooks/useHSAAccounts";
 import { formatHSAAccountDateRange } from "@/lib/hsaAccountUtils";
+import { parseDateOnly } from "@/lib/dates";
 import { Calendar } from "lucide-react";
 
 type HSAAccountSelectorProps = {
@@ -34,12 +35,14 @@ export function HSAAccountSelector({
   );
 
   if (filterByDate) {
-    const expenseDate = new Date(filterByDate);
+    // Calendar dates parsed as local midnight (parseDateOnly). new Date()
+    // read them as midnight UTC, so an account opened on the expense's own
+    // date could be filtered out a day early in US time zones.
+    const expenseDate = parseDateOnly(filterByDate);
     filteredAccounts = filteredAccounts.filter((account) => {
-      const openedDate = new Date(account.opened_date);
-      const closedDate = account.closed_date
-        ? new Date(account.closed_date)
-        : null;
+      const openedDate = parseDateOnly(account.opened_date);
+      const closedDate = parseDateOnly(account.closed_date);
+      if (!expenseDate || !openedDate) return true;
 
       return (
         expenseDate >= openedDate && (!closedDate || expenseDate <= closedDate)
