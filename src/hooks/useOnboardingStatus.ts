@@ -112,7 +112,23 @@ export function useSetOnboardingComplete() {
       );
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_data, complete) => {
+      // Write the new state into the cache BEFORE anyone navigates. Only
+      // invalidating was not enough: nothing on /welcome observes this query,
+      // so invalidation merely marked it stale, and the dashboard then opened
+      // with the cached "not complete" copy from before setup and bounced the
+      // user straight back to /welcome. That hit anyone who finished setup
+      // within the cache lifetime of first arriving -- i.e. most people.
+      queryClient.setQueriesData<{ completedAt: string | null }>(
+        { queryKey: ["onboarding-status"] },
+        (old) =>
+          old
+            ? {
+                ...old,
+                completedAt: complete ? new Date().toISOString() : null,
+              }
+            : old,
+      );
       queryClient.invalidateQueries({ queryKey: ["onboarding-status"] });
     },
     onError: (error) => logError("Saving onboarding state failed", error),

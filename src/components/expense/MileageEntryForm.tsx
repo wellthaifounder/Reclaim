@@ -38,7 +38,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { Money } from "@/components/ui/money";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, toLocalISODate } from "@/lib/utils";
 import { Car, Info, Loader2, TriangleAlert } from "lucide-react";
 import { logError } from "@/utils/errorHandler";
 import { PatientPicker } from "@/components/family/PatientPicker";
@@ -49,7 +49,9 @@ import {
   formatMileageRate,
 } from "@/lib/regulatoryLimits";
 
-const today = () => new Date().toISOString().slice(0, 10);
+// The user's own calendar day. toISOString() is UTC, which rolls over to
+// tomorrow from late afternoon onward in US time zones.
+const today = () => toLocalISODate(new Date());
 
 export function MileageEntryForm() {
   const navigate = useNavigate();
