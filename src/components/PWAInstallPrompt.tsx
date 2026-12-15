@@ -28,6 +28,10 @@ const SUPPRESSED_ROUTES = new Set([
   "/install",
   "/privacy",
   "/terms",
+  // First-run setup: asking someone to install the app before they have
+  // finished setting it up interrupts the one flow whose job is to get them in.
+  "/welcome",
+  "/onboarding/import",
 ]);
 
 export const PWAInstallPrompt = () => {
