@@ -9,7 +9,8 @@ const PrivacyPolicy = () => {
         <article className="prose prose-slate max-w-none">
           <h1 className="mb-2 text-3xl font-bold">Privacy Policy</h1>
           <p className="mb-8 text-sm text-muted-foreground">
-            Effective Date: April 24, 2026 &middot; Last Updated: April 24, 2026
+            Effective Date: April 24, 2026 &middot; Last Updated: December 15,
+            2026
           </p>
 
           <section className="mb-8">
@@ -59,11 +60,35 @@ const PrivacyPolicy = () => {
               Health-Related Information
             </h3>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              When you upload receipts, medical bills, or other documents, we
-              may collect information about medical services, providers,
-              diagnoses, and amounts. We treat this information as Protected
-              Health Information (PHI) and apply controls consistent with HIPAA
-              safeguards.
+              When you upload receipts, medical bills, or other documents, or
+              when a bank charge is identified as a medical expense, we may
+              collect information about medical services, providers, diagnoses,
+              prescriptions, who the care was for, and amounts. Reclaim is a
+              consumer app, not a healthcare provider or health plan, so HIPAA
+              generally does not apply to information you give us directly. We
+              still protect it with the safeguards described in Section 5, and
+              we never use it for advertising. Our{" "}
+              <a
+                href="/consumer-health-data"
+                className="text-primary underline"
+              >
+                Consumer Health Data Privacy Policy
+              </a>{" "}
+              describes this information and your rights over it in more detail.
+            </p>
+            <h3 className="mb-2 mt-4 text-base font-semibold">
+              Emails and Documents You Send Us
+            </h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              If you forward receipts or order confirmations to your Reclaim
+              email address, we store the email and its attachments in your
+              account and read them to create or document expenses.
+            </p>
+            <h3 className="mb-2 mt-4 text-base font-semibold">Feedback</h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              If you send feedback from inside the app, we store what you write
+              along with the page you were on, so we can follow up and improve
+              the Service.
             </p>
             <h3 className="mb-2 mt-4 text-base font-semibold">
               Payment Information
@@ -105,9 +130,10 @@ const PrivacyPolicy = () => {
               4. How We Share Information
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              We do not sell your personal information. We share information
-              only with the following categories of service providers, each
-              under a data protection agreement:
+              We do not sell your personal information, and we do not share it
+              with advertisers. We share information only with the following
+              service providers, each under a data protection agreement, and
+              only to run the Service:
             </p>
             <ul className="mt-3 list-disc space-y-2 pl-6 text-sm leading-relaxed text-muted-foreground">
               <li>
@@ -129,7 +155,31 @@ const PrivacyPolicy = () => {
                 AI-assisted receipt processing and expense classification on
                 Google Cloud's HIPAA-covered Vertex AI platform
               </li>
+              <li>
+                <strong>Resend</strong> — delivery of account emails (sign-up
+                confirmation, password reset) and receiving forwarded receipts
+              </li>
             </ul>
+            <h3 className="mb-2 mt-4 text-base font-semibold">
+              Services You Choose to Connect
+            </h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              If you connect Claude, the AI assistant made by Anthropic, to your
+              Reclaim account, Claude can read your expenses, claims,
+              transactions and document details, and, if you allow it, make
+              changes for you. That information is then handled by Anthropic
+              under your agreement with them and{" "}
+              <a
+                href="https://www.anthropic.com/legal/privacy"
+                className="text-primary underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Anthropic's privacy policy
+              </a>
+              , not by us. This only happens if you turn it on, and you can
+              disconnect Claude at any time in Settings.
+            </p>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               We may also disclose information if required by law, to enforce
               our Terms of Service, or to protect the rights, safety, or
@@ -159,6 +209,12 @@ const PrivacyPolicy = () => {
               password and to notify us immediately if you suspect unauthorized
               access to your account.
             </p>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              If a security incident exposes your health or financial
+              information, we will notify you without unreasonable delay, and
+              notify regulators where the law requires it, including the Federal
+              Trade Commission under its Health Breach Notification Rule.
+            </p>
           </section>
 
           <section className="mb-8">
@@ -166,10 +222,10 @@ const PrivacyPolicy = () => {
             <p className="text-sm leading-relaxed text-muted-foreground">
               We retain your information for as long as your account is active
               or as needed to provide the Service. You may request deletion of
-              your account and associated data at any time by contacting us at
-              the address below. Certain information may be retained to comply
-              with legal obligations, resolve disputes, or enforce our
-              agreements.
+              your account and associated data at any time, in Settings or by
+              contacting us at the address below. Certain information may be
+              retained to comply with legal obligations, resolve disputes, or
+              enforce our agreements.
             </p>
           </section>
 
