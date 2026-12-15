@@ -12,13 +12,41 @@ import { useNavigate } from "react-router-dom";
 import { ROICalculator } from "@/components/pricing/ROICalculator";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { analytics } from "@/lib/analytics";
-import { TIER_PRICING, formatAmount, periodLabel } from "@/lib/pricing";
+import {
+  BETA_INCLUDED,
+  FREE_BETA,
+  TIER_PRICING,
+  formatAmount,
+  periodLabel,
+} from "@/lib/pricing";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+
+const SECURITY_ANSWER =
+  "Your data is encrypted in transit and at rest, and each account can only reach its own records. We never see your bank login or store card numbers, and receipt reading runs on Google Cloud under a health-data agreement.";
+
+// Shown while FREE_BETA is on: the plan questions below would describe plans
+// that are not on sale.
+const betaFaqs = [
+  {
+    question: "Is Reclaim really free?",
+    answer:
+      "Yes. Everything is included while Reclaim is in beta. Before paid plans start, we'll tell you what they include and what they cost. Nothing is ever charged unless you choose a plan, and we never delete your data.",
+  },
+  {
+    question: "Do I need an HSA to use Reclaim?",
+    answer:
+      "No. Reclaim works without one: you still get organized, audit-ready records of your medical spending. With an HSA, you can also build claim packets to reimburse yourself.",
+  },
+  {
+    question: "Is my financial data secure?",
+    answer: SECURITY_ANSWER,
+  },
+];
 
 const faqs = [
   {
@@ -39,7 +67,9 @@ const faqs = [
   {
     question: "Is my financial data secure?",
     answer:
-      "Yes. Your data is encrypted, we never store card numbers, and we're fully compliant with healthcare data regulations (HIPAA).",
+      // Was "fully compliant with healthcare data regulations (HIPAA)" -- a
+      // compliance claim nobody has certified. Say what is actually done.
+      SECURITY_ANSWER,
   },
   {
     question: "What payment methods do you accept?",
@@ -148,82 +178,126 @@ export const Pricing = () => {
             Pricing
           </h2>
           <p className="text-base sm:text-lg lg:text-xl text-muted-foreground px-4 sm:px-0">
-            Start free. See what you'd actually get back below.
+            {FREE_BETA
+              ? "Reclaim is free while it's in beta. See what you'd actually get back below."
+              : "Start free. See what you'd actually get back below."}
           </p>
         </div>
 
         {/* ROI Calculator */}
         <ROICalculator />
 
+        {/* Free beta: one card listing only what exists today. */}
+        {FREE_BETA && (
+          <div
+            ref={cardsRef}
+            className={`mx-auto mt-12 sm:mt-16 max-w-md scroll-fade-in ${cardsVisible ? "visible" : ""}`}
+          >
+            <Card className="border-primary shadow-lg ring-2 ring-primary/20">
+              <CardHeader>
+                <CardTitle className="text-2xl">Free during beta</CardTitle>
+                <CardDescription>
+                  Everything Reclaim does, at no cost while we're in beta.
+                </CardDescription>
+                <div className="mt-4">
+                  <span className="text-4xl font-bold">$0</span>
+                </div>
+              </CardHeader>
+              <CardContent className="flex flex-1 flex-col">
+                <Button
+                  className="mb-6 w-full"
+                  size="lg"
+                  onClick={() => {
+                    analytics.pricingView("Beta");
+                    navigate("/auth?signup=1");
+                  }}
+                >
+                  Create your free account
+                </Button>
+                <ul className="space-y-3 text-sm">
+                  {BETA_INCLUDED.map((text) => (
+                    <li key={text} className="flex items-start gap-3">
+                      <Check className="h-5 w-5 shrink-0 text-primary" />
+                      <span>{text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
         {/* Pricing Cards */}
-        <div
-          ref={cardsRef}
-          className={`mx-auto mt-12 sm:mt-16 grid max-w-6xl gap-6 sm:gap-8 grid-cols-1 md:grid-cols-3 scroll-fade-in ${cardsVisible ? "visible" : ""}`}
-        >
-          {pricingTiers.map((tier) => (
-            <Card
-              key={tier.name}
-              className={`relative flex flex-col ${
-                tier.popular
-                  ? "border-primary shadow-lg ring-2 ring-primary/20"
-                  : ""
-              }`}
-            >
-              {/* Was a "Most Popular" badge -- an unverifiable usage claim
+        {!FREE_BETA && (
+          <div
+            ref={cardsRef}
+            className={`mx-auto mt-12 sm:mt-16 grid max-w-6xl gap-6 sm:gap-8 grid-cols-1 md:grid-cols-3 scroll-fade-in ${cardsVisible ? "visible" : ""}`}
+          >
+            {pricingTiers.map((tier) => (
+              <Card
+                key={tier.name}
+                className={`relative flex flex-col ${
+                  tier.popular
+                    ? "border-primary shadow-lg ring-2 ring-primary/20"
+                    : ""
+                }`}
+              >
+                {/* Was a "Most Popular" badge -- an unverifiable usage claim
                   on a page that otherwise labels every estimate as an
                   estimate. Two rounds of blind design review called it a
                   conversion-nudge pattern out of place here. The border and
                   ring below still mark this as the suggested plan; that's a
                   design choice, not a claimed fact. */}
 
-              <CardHeader>
-                <CardTitle className="text-2xl">{tier.name}</CardTitle>
-                <CardDescription className="min-h-12">
-                  {tier.description}
-                </CardDescription>
-                <div className="mt-4">
-                  <span className="text-4xl font-bold">{tier.price}</span>
-                  {tier.period && (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      {tier.period}
-                    </span>
-                  )}
-                </div>
-              </CardHeader>
-
-              <CardContent className="flex flex-1 flex-col">
-                <Button
-                  className="mb-6 w-full"
-                  variant={tier.popular ? "default" : "outline"}
-                  size="lg"
-                  onClick={() => handleCTA(tier.name)}
-                >
-                  {tier.cta}
-                </Button>
-
-                <ul className="space-y-3 text-sm">
-                  {tier.features.map((feature, index) => (
-                    <li key={index} className="flex items-start gap-3">
-                      {feature.included ? (
-                        <Check className="h-5 w-5 shrink-0 text-primary" />
-                      ) : (
-                        <X className="h-5 w-5 shrink-0 text-muted-foreground/40" />
-                      )}
-                      <span
-                        className={
-                          feature.included ? "" : "text-muted-foreground"
-                        }
-                      >
-                        {feature.text}
+                <CardHeader>
+                  <CardTitle className="text-2xl">{tier.name}</CardTitle>
+                  <CardDescription className="min-h-12">
+                    {tier.description}
+                  </CardDescription>
+                  <div className="mt-4">
+                    <span className="text-4xl font-bold">{tier.price}</span>
+                    {tier.period && (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        {tier.period}
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                    )}
+                  </div>
+                </CardHeader>
+
+                <CardContent className="flex flex-1 flex-col">
+                  <Button
+                    className="mb-6 w-full"
+                    variant={tier.popular ? "default" : "outline"}
+                    size="lg"
+                    onClick={() => handleCTA(tier.name)}
+                  >
+                    {tier.cta}
+                  </Button>
+
+                  <ul className="space-y-3 text-sm">
+                    {tier.features.map((feature, index) => (
+                      <li key={index} className="flex items-start gap-3">
+                        {feature.included ? (
+                          <Check className="h-5 w-5 shrink-0 text-primary" />
+                        ) : (
+                          <X className="h-5 w-5 shrink-0 text-muted-foreground/40" />
+                        )}
+                        <span
+                          className={
+                            feature.included ? "" : "text-muted-foreground"
+                          }
+                        >
+                          {feature.text}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
 
         {/* FAQ Section */}
         <div
@@ -238,7 +312,7 @@ export const Pricing = () => {
               by default) keeps every answer available without the length
               cost. */}
           <Accordion type="single" collapsible className="w-full">
-            {faqs.map((faq) => (
+            {(FREE_BETA ? betaFaqs : faqs).map((faq) => (
               <AccordionItem key={faq.question} value={faq.question}>
                 <AccordionTrigger className="text-left font-semibold">
                   {faq.question}

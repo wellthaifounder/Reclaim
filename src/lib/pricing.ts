@@ -46,3 +46,34 @@ export function formatTierPrice(tier: PaidTier): string {
   const price = formatAmount(amount);
   return interval === "once" ? `${price} one-time` : `${price}/${interval}`;
 }
+
+// ── Free beta ────────────────────────────────────────────────────────────────
+//
+// While FREE_BETA is true, Reclaim is free for everyone and sells nothing: the
+// pricing page shows one "free during beta" card, Settings explains the beta
+// instead of offering plans, and no screen starts a checkout.
+//
+// Why (decided 2026-12-11): the paid plans advertised features that were never
+// built (Premium's "priority support (1hr response)", a 14-day trial checkout
+// never created, a 50-expense limit nothing enforced) and unlocked nothing for
+// the people who paid. Launching with those claims on the page is a deceptive
+// advertising risk. Paid plans return with Batch 6 of docs/V1_LAUNCH_PLAN.md;
+// flip this to false only when every claim on the paid cards is true.
+//
+// Anyone already subscribed keeps "Manage billing" in Settings, so an existing
+// subscription can always be cancelled.
+export const FREE_BETA = true;
+
+/**
+ * What the beta includes -- every line must describe something a user can do
+ * in the app today. Shown on the pricing page.
+ */
+export const BETA_INCLUDED: readonly string[] = [
+  "Connect your bank to find past medical spending (up to two years, depending on your bank)",
+  "Receipt and bill reading",
+  "An IRS Publication 502 eligibility check on each expense",
+  "Claim packets for your HSA: PDF, spreadsheet and receipts",
+  "Mileage to medical care",
+  "A warning before you claim the same expense twice",
+  "Connect Claude to read and update your expenses",
+];

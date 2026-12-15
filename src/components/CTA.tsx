@@ -45,8 +45,10 @@ export const CTA = () => {
               4.5:1 floor. /90 clears it everywhere along the gradient. Also
               was two separate lines; one reads calmer than a stacked pair. */}
           <p className="mt-4 sm:mt-6 text-xs sm:text-sm text-primary-foreground/90">
-            Free plan, no credit card. Paid plans include a 14-day trial and a
-            30-day money-back guarantee.
+            {/* Used to promise a 14-day trial and a 30-day money-back
+                guarantee: checkout never created a trial, and the Terms say
+                fees are non-refundable. */}
+            Reclaim is free while it's in beta.
           </p>
         </div>
       </div>
