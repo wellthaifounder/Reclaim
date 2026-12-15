@@ -9,7 +9,8 @@ const TermsOfService = () => {
         <article className="prose prose-slate max-w-none">
           <h1 className="mb-2 text-3xl font-bold">Terms of Service</h1>
           <p className="mb-8 text-sm text-muted-foreground">
-            Effective Date: June 14, 2026 &middot; Last Updated: June 14, 2026
+            Effective Date: June 14, 2026 &middot; Last Updated: December 15,
+            2026
           </p>
 
           <section className="mb-8">
@@ -100,11 +101,16 @@ const TermsOfService = () => {
               6. Subscriptions & Billing
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Paid tiers are billed in advance on a recurring basis through
-              Stripe and renew automatically until cancelled. You may cancel at
-              any time; cancellation takes effect at the end of the current
-              billing period. Except where required by law, fees already paid
-              are non-refundable. We may change pricing with prior notice.
+              Reclaim is currently free while in beta. During the beta, features
+              may change, and the Service may occasionally be unavailable while
+              we improve it. Before any paid plan starts, we will tell you what
+              it includes and what it costs, and you will never be charged
+              unless you choose a plan. When paid plans are offered, they work
+              as follows. Paid tiers are billed in advance on a recurring basis
+              through Stripe and renew automatically until cancelled. You may
+              cancel at any time; cancellation takes effect at the end of the
+              current billing period. Except where required by law, fees already
+              paid are non-refundable. We may change pricing with prior notice.
             </p>
           </section>
 
@@ -132,8 +138,11 @@ const TermsOfService = () => {
               You retain ownership of the documents and data you upload. You
               grant us a limited license to store, process, and display that
               content solely to operate and provide the Service to you. We
-              handle health- related information as described in our Privacy
-              Policy.
+              handle health-related information as described in our Privacy
+              Policy and Consumer Health Data Privacy Policy. If you connect a
+              third-party service such as Claude, you direct us to send it the
+              information it requests, and that service's own terms and privacy
+              policy apply to what it receives.
             </p>
           </section>
 

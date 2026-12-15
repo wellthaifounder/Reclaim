@@ -56,6 +56,16 @@ export const Footer = () => {
                   </a>
                 </li>
                 <li>
+                  {/* Washington's My Health My Data Act requires this policy
+                      to be linked from the homepage. */}
+                  <a
+                    href="/consumer-health-data"
+                    className="hover:text-foreground"
+                  >
+                    Consumer Health Data Privacy
+                  </a>
+                </li>
+                <li>
                   <a href="/terms" className="hover:text-foreground">
                     Terms of Service
                   </a>

@@ -84,6 +84,7 @@ const Install = lazy(() => import("./pages/Install"));
 // Provider reviews removed 2026-08-19 (workstream F5): a ratings system is a
 // separate product and is no longer on the roadmap.
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const ConsumerHealthData = lazy(() => import("./pages/ConsumerHealthData"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const Guide = lazy(() => import("./pages/Guide"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -160,6 +161,10 @@ const App = () => (
                       />
                       <Route path="/install" element={<Install />} />
                       <Route path="/privacy" element={<PrivacyPolicy />} />
+                      <Route
+                        path="/consumer-health-data"
+                        element={<ConsumerHealthData />}
+                      />
                       <Route path="/terms" element={<TermsOfService />} />
 
                       {/* Protected routes */}
